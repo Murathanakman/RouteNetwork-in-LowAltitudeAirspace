@@ -20,7 +20,8 @@ all_points = []
 # Read the protected areas --- Tested
 with fiona.open("Datasets/Protected Areas/ProtectedAreas.geojson", "r") as protected_areas_file:
     # Extract the geometries from each feature and create a list of Shapely geometries
-    protected_areas = [shape(feature["geometry"]) for feature in protected_areas_file]
+    protected_areas = [shape(feature["geometry"])
+                       for feature in protected_areas_file]
 
 # Read vertiports from file --- Tested
 vports_file = geopandas.read_file("Datasets/Vertiports/Vertiports.geojson")
@@ -31,7 +32,8 @@ for i in range(vports_file.geometry.size):
     })
 
 # Read delivery sites from file --- Tested
-dsites_file = geopandas.read_file("Datasets/Delivery Sites/DeliverySites.geojson")
+dsites_file = geopandas.read_file(
+    "Datasets/Delivery Sites/DeliverySites.geojson")
 
 for i in range(dsites_file.geometry.size):
     all_points.append({
@@ -95,7 +97,8 @@ for i in range(number_of_all_points - 1):
         if (second_node_min_layer == -1):
             continue
 
-        line = LineString([all_points[i]["pointObj"], all_points[j]["pointObj"]])
+        line = LineString([all_points[i]["pointObj"],
+                          all_points[j]["pointObj"]])
         line_length = line.length
 
         if (line_length > MAX_LENGTH):
@@ -134,7 +137,7 @@ for i in range(number_of_all_points - 1):
                 altitude = 0
                 row_index = row - 1
                 col_index = col - 1
-                
+
                 for l in range(row_index, row_index + 3):
                     for m in range(col_index, col_index + 3):
                         if (altitude < band1[l][m]):
@@ -147,7 +150,7 @@ for i in range(number_of_all_points - 1):
 
                 step += 1
 
-            if (is_successful):                   
+            if (is_successful):
                 for l in range(k, NUMBER_OF_LAYERS):
                     layers[l]["edges"].append([i, j])
                     layers[l]["nodes"][i] = 1
@@ -169,7 +172,8 @@ for layer in layers:
 all_points_file = open("Outputs/all_points.txt", "w")
 
 for i, point in enumerate(all_points):
-    line = str(i) + " " + str(point["pointObj"].x) + " " + str(point["pointObj"].y) + "\n"
+    line = str(i) + " " + str(point["pointObj"].x) + \
+        " " + str(point["pointObj"].y) + "\n"
     all_points_file.write(line)
 
 all_points_file.close()
@@ -178,14 +182,14 @@ all_points_file.close()
 for i, layer in enumerate(layers):
     nodes_file_path = "Outputs/layer_" + str(i) + "_nodes.txt"
     edges_file_path = "Outputs/layer_" + str(i) + "_edges.txt"
-    
+
     nodes_file = open(nodes_file_path, "w")
     edges_file = open(edges_file_path, "w")
 
     for j, node in enumerate(layer["nodes"]):
         if (node == 0):
             continue
-        
+
         line = str(j) + "\n"
         nodes_file.write(line)
 
@@ -195,3 +199,6 @@ for i, layer in enumerate(layers):
 
     nodes_file.close()
     edges_file.close()
+
+
+

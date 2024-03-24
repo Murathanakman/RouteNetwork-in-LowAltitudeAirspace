@@ -216,7 +216,7 @@ with open(edges_file_path, "r") as file:
         point2 = all_points[id_point2]["pointObj"]
         distance = math.sqrt(
             (point1.x - point2.x) ** 2 + (point1.y - point2.y) ** 2)
-        line = str(id_point1) + " " + str(id_point2) + " " + str(distance) + "\n"
+        line = f"{id_point1} {id_point2} {distance:.2f}\n"
         edges_file.write(line)
 
 edges_file.close()

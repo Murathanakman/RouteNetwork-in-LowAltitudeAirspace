@@ -24,8 +24,20 @@ typedef struct Node
     Layer layer;
 } Node;
 
+typedef struct Path
+{
+    int id;
+    int *nodeIDs;
+    int *edgeIDs;
+    int numNodes;
+    int numEdges;
+    double length; // Path uzunluğu
+    double cost;   // Path maliyeti, modelinize göre hesaplanacak
+} Path;
+
 typedef struct Edge
 {
+    int id;
     int startNodeID;
     int endNodeID;
     EdgeType type;
@@ -74,3 +86,136 @@ typedef struct Graph
 // Cn, e - The total noise impact from a link e to all nearby subzones hesaplamak için, Cn, e = ∑Ps *L'e formülünü kullanacağız.
 // Populasyon bilgileri elimizde mevcut. Bu yüzden Ps değerlerini kullanarak Cn, e değerlerini hesaplayabiliriz.
 // Ce - The total cost for a link e hesaplamak için, Ce = wfC˜fe + wnC˜ne formülünü kullanacağız. wf ve wn değerleri elimizde mevcut. Bu yüzden Ce değerlerini hesaplayabiliriz. wf + wn = 1 olacak şekilde ayarlanmalıdır. Bu ağırlıklar duruma göre değişebilir. Örneğin, gürültü kirliliğini azaltmak için wn değeri arttırılabilir.
+
+// Define the efficiency coefficients for horizontal, upward and downward links
+double u = 1;
+double h = 0.005;
+double d = 0.5;
+
+// Edge maliyetini hesaplar
+double calculateEdgeCost(double length, EdgeType type)
+{
+    double cost = 0;
+    if (type == HORIZONTAL)
+    {
+        cost = h * length;
+    }
+    else
+    {
+        if (type == VERTICAL)
+        {
+            cost = u * length;
+        }
+        else
+        {
+            cost = d * length;
+        }
+    }
+    return cost;
+}
+
+double getEdgeLength(int id)
+{
+    FILE *file = fopen("Datasets/edges_distance.txt", "r");
+    if (!file)
+    {
+        printf("Dosya açılamadı\n");
+        return -1; // Dosya açılamazsa hata değeri döndür
+    }
+
+    int currentId;
+    double length;
+    while (fscanf(file, "%d %lf", &currentId, &length) == 2)
+    {
+        if (currentId == id)
+        {
+            fclose(file);  // İstenen id'ye ulaşıldığında dosyayı kapat
+            return length; // ve uzunluğu döndür
+        }
+    }
+
+    fclose(file); // İstenen id bulunamazsa dosyayı kapat
+    return -1;    // ve hata değeri döndür
+}
+
+// Edge'leri Edge yapısına ekleyelim.
+void readEdgesFromFile(Edge *edges, int *numEdges, const char *horizontalPath, const char *verticalPath)
+{
+    FILE *hFile = fopen(horizontalPath, "r");
+    FILE *vFile = fopen(verticalPath, "r");
+    int id, startNodeID, endNodeID;
+    double length;
+
+    if (!hFile || !vFile)
+    {
+        printf("Dosya açılamadı.\n");
+        return;
+    }
+
+    // Horizontal edges okuma
+    while (fscanf(hFile, "%d %d %d", &id, &startNodeID, &endNodeID) == 3)
+    {
+        length = getEdgeLength(id); // edges_distance.txt'den uzunluk al
+        edges[*numEdges] = (Edge){id, startNodeID, endNodeID, HORIZONTAL, length, calculateEdgeCost(length, HORIZONTAL)};
+        (*numEdges)++;
+    }
+
+    // Vertical edges okuma
+    while (fscanf(vFile, "%d %d %d", &id, &startNodeID, &endNodeID) == 3)
+    {
+        length = getEdgeLength(id); // edges_distance.txt'den uzunluk al
+        edges[*numEdges] = (Edge){id, startNodeID, endNodeID, VERTICAL, length, calculateEdgeCost(length, VERTICAL)};
+        (*numEdges)++;
+    }
+
+    fclose(hFile);
+    fclose(vFile);
+}
+
+void writeEdgesToFile(Edge edges[], int numEdges, const char *filename)
+{
+    FILE *file = fopen(filename, "w");
+    if (!file)
+    {
+        printf("Dosya açılamadı: %s\n", filename);
+        return;
+    }
+
+    for (int i = 0; i < numEdges; i++)
+    {
+        Edge edge = edges[i];
+        fprintf(file, "ID: %d, StartNodeID: %d, EndNodeID: %d, Type: %s, Length: %.2f, Cost: %.2f\n",
+                edge.id, edge.startNodeID, edge.endNodeID,
+                edge.type == HORIZONTAL ? "Horizontal" : "Vertical",
+                edge.length, edge.cost);
+    }
+
+    fclose(file);
+}
+
+int main()
+{
+    // Kenar sayısını tutacak değişken
+    int numEdges = 0;
+
+    // Kenarları saklamak için yeterli büyüklükte bir Edge dizisi oluştur
+    Edge *edges = (Edge *)malloc(sizeof(Edge) * 300); // Örnek olarak 100 boyutunda bir dizi
+    if (edges == NULL)
+    {
+        printf("Bellek ayrımı hatası.\n");
+        return -1;
+    }
+
+    // Edge'leri dosyalardan oku ve 'edges' dizisine ekle
+    readEdgesFromFile(edges, &numEdges, "Datasets/horizontal_edges.txt", "Datasets/vertical_edges.txt");
+
+    // Edge'leri dosyaya yaz
+    writeEdgesToFile(edges, numEdges, "Datasets/edges_output.txt");
+
+    // Açılan belleği serbest bırak
+    free(edges);
+
+    printf("Edge'ler edges_output.txt dosyasına başarıyla yazıldı.\n");
+
+    return 0;
+}

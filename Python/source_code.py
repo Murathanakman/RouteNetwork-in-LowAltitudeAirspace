@@ -202,3 +202,28 @@ for i, layer in enumerate(layers):
 
 
 
+# Calculate all edges' distance then Write in a file. Firstly read the edges from the file then calculate the distance between the points of the edges.(id_points, id_points) --- NOT TESTED
+# x'ler ve y'ler farkının karesi toplamının karekökü alınarak uzaklık hesaplanır.
+edges_file = open("../C/Datasets/edges_distance.txt", "w")
+edges_file_path = "Outputs/layer_4_edges.txt"
+
+with open(edges_file_path, "r") as file:
+    for line in file:
+        edge = line.split(" ")
+        id_point1 = int(edge[0])
+        id_point2 = int(edge[1])
+        point1 = all_points[id_point1]["pointObj"]
+        point2 = all_points[id_point2]["pointObj"]
+        distance = math.sqrt(
+            (point1.x - point2.x) ** 2 + (point1.y - point2.y) ** 2)
+        line = str(id_point1) + " " + str(id_point2) + " " + str(distance) + "\n"
+        edges_file.write(line)
+
+edges_file.close()
+
+
+
+
+
+
+

@@ -33,14 +33,18 @@ typedef struct Edge
     double cost;   // Kenar maliyeti, modelinize göre hesaplanacak
 } Edge;
 
+typedef struct UAV
+{
+    double Rmax; // UAV'nin maksimum menzili
+    double Tmax; // UAV'nin maksimum uçuş süresi
+} UAV;
+
 typedef struct Graph
 {
     int numNodes;
     Node *nodes;
     int numEdges;
     Edge *edges;
-    double Rmax; // UAV'nin maksimum menzili
-    double Tmax; // UAV'nin maksimum uçuş süresi
 } Graph;
 
 //  To support high-density and complexity UAM traffic flow in route network G, the candidate paths P = {Pw|w ∈ W} should be determined for a given set of OD pair W.

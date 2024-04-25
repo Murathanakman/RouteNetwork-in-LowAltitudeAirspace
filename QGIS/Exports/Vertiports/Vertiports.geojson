@@ -1,0 +1,14 @@
+{
+"type": "FeatureCollection",
+"name": "Vertiports",
+"crs": { "type": "name", "properties": { "name": "urn:ogc:def:crs:EPSG::3414" } },
+"features": [
+{ "type": "Feature", "properties": { }, "geometry": { "type": "Point", "coordinates": [ 25828.495033192459232, 48718.398602675762959 ] } },
+{ "type": "Feature", "properties": { }, "geometry": { "type": "Point", "coordinates": [ 15281.484117707206678, 35675.991221106945886 ] } },
+{ "type": "Feature", "properties": { }, "geometry": { "type": "Point", "coordinates": [ 24753.104008380756568, 31249.291929910494218 ] } },
+{ "type": "Feature", "properties": { }, "geometry": { "type": "Point", "coordinates": [ 31729.813829596871074, 33191.04174725410121 ] } },
+{ "type": "Feature", "properties": { }, "geometry": { "type": "Point", "coordinates": [ 18188.380089539587061, 39054.133226200501667 ] } },
+{ "type": "Feature", "properties": { }, "geometry": { "type": "Point", "coordinates": [ 39596.806117204592738, 36554.69965147482435 ] } },
+{ "type": "Feature", "properties": { }, "geometry": { "type": "Point", "coordinates": [ 33146.752591460019175, 40431.70039135983825 ] } }
+]
+}

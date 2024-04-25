@@ -1,0 +1,26 @@
+{
+"type": "FeatureCollection",
+"name": "VDMerge3414",
+"crs": { "type": "name", "properties": { "name": "urn:ogc:def:crs:EPSG::3414" } },
+"features": [
+{ "type": "Feature", "properties": { "fid": 1 }, "geometry": { "type": "Point", "coordinates": [ 18480.810984996707703, 45622.12961932993494 ] } },
+{ "type": "Feature", "properties": { "fid": 2 }, "geometry": { "type": "Point", "coordinates": [ 24085.380601284341537, 42386.996442760821083 ] } },
+{ "type": "Feature", "properties": { "fid": 3 }, "geometry": { "type": "Point", "coordinates": [ 28805.921774528527749, 40139.822797353168426 ] } },
+{ "type": "Feature", "properties": { "fid": 4 }, "geometry": { "type": "Point", "coordinates": [ 31029.637321351539867, 36912.395329592975031 ] } },
+{ "type": "Feature", "properties": { "fid": 5 }, "geometry": { "type": "Point", "coordinates": [ 38110.747747661145695, 32584.169508479943033 ] } },
+{ "type": "Feature", "properties": { "fid": 6 }, "geometry": { "type": "Point", "coordinates": [ 28699.701383838102629, 28097.240428487635654 ] } },
+{ "type": "Feature", "properties": { "fid": 7 }, "geometry": { "type": "Point", "coordinates": [ 24388.763348113232496, 28097.262272865435079 ] } },
+{ "type": "Feature", "properties": { "fid": 8 }, "geometry": { "type": "Point", "coordinates": [ 20457.382212642867671, 30902.499548367566604 ] } },
+{ "type": "Feature", "properties": { "fid": 9 }, "geometry": { "type": "Point", "coordinates": [ 26992.043458622003527, 33662.315565972712648 ] } },
+{ "type": "Feature", "properties": { "fid": 10 }, "geometry": { "type": "Point", "coordinates": [ 20996.392146795929875, 36727.720467260747682 ] } },
+{ "type": "Feature", "properties": { "fid": 11 }, "geometry": { "type": "Point", "coordinates": [ 12928.588095398958103, 32870.943137381371344 ] } },
+{ "type": "Feature", "properties": { "fid": 12 }, "geometry": { "type": "Point", "coordinates": [ 8261.083034335562843, 34085.302196055366949 ] } },
+{ "type": "Feature", "properties": { "fid": 13 }, "geometry": { "type": "Point", "coordinates": [ 25828.495033192459232, 48718.398602675762959 ] } },
+{ "type": "Feature", "properties": { "fid": 14 }, "geometry": { "type": "Point", "coordinates": [ 15281.484117707206678, 35675.991221106945886 ] } },
+{ "type": "Feature", "properties": { "fid": 15 }, "geometry": { "type": "Point", "coordinates": [ 24753.104008380756568, 31249.291929910494218 ] } },
+{ "type": "Feature", "properties": { "fid": 16 }, "geometry": { "type": "Point", "coordinates": [ 31729.813829596871074, 33191.04174725410121 ] } },
+{ "type": "Feature", "properties": { "fid": 17 }, "geometry": { "type": "Point", "coordinates": [ 18188.380089539587061, 39054.133226200501667 ] } },
+{ "type": "Feature", "properties": { "fid": 18 }, "geometry": { "type": "Point", "coordinates": [ 39596.806117204592738, 36554.69965147482435 ] } },
+{ "type": "Feature", "properties": { "fid": 19 }, "geometry": { "type": "Point", "coordinates": [ 33146.752591460019175, 40431.70039135983825 ] } }
+]
+}

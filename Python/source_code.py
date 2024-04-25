@@ -1,4 +1,3 @@
-import string
 import geopandas
 import rasterio
 from pyproj import Transformer
@@ -144,7 +143,6 @@ for i in range(number_of_all_points - 1):
                             altitude = band1[l][m]
 
                 if (not (altitude < layers[k]["altitude"])):
-                    # print(i, " ", j, " ", layers[k]["altitude"], " ", point_on_line.x," ", point_on_line.y)
                     is_successful = False
                     break
 
@@ -152,11 +150,12 @@ for i in range(number_of_all_points - 1):
 
             if (is_successful):
                 for l in range(k, NUMBER_OF_LAYERS):
-                    layers[l]["edges"].append([i, j])
-                    layers[l]["nodes"][i] = 1
-                    layers[l]["nodes"][j] = 1
-
-                break
+                    # Check if the edge is already present for this layer to avoid duplicates
+                    if ([i, j] not in layers[l]["edges"] and [j, i] not in layers[l]["edges"]):
+                        layers[l]["edges"].append([i, j])  # Add edge in one direction
+                        layers[l]["edges"].append([j, i])  # Add edge in the reverse direction
+                        layers[l]["nodes"][i] = 1
+                        layers[l]["nodes"][j] = 1
 
 # Print the number of nodes and edges of each layer
 for layer in layers:
@@ -204,10 +203,11 @@ for i, layer in enumerate(layers):
 
 # Calculate all edges' distance then Write in a file. Firstly read the edges from the file then calculate the distance between the points of the edges.(id_points, id_points) --- NOT TESTED
 # x'ler ve y'ler farkının karesi toplamının karekökü alınarak uzaklık hesaplanır.
-edges_file = open("../C/Datasets/edges_distance.txt", "w")
+edges_file = open("../C/Datasets/layer_4_edges.txt", "w")
 edges_file_path = "Outputs/layer_4_edges.txt"
 
 with open(edges_file_path, "r") as file:
+    a = 1475 # for the count of the id of edges. And Print it to the file for first row.
     for line in file:
         edge = line.split(" ")
         id_point1 = int(edge[0])
@@ -216,8 +216,9 @@ with open(edges_file_path, "r") as file:
         point2 = all_points[id_point2]["pointObj"]
         distance = math.sqrt(
             (point1.x - point2.x) ** 2 + (point1.y - point2.y) ** 2)
-        line = f"{id_point1} {id_point2} {distance:.2f}\n"
+        line = f"{a} {id_point1} {id_point2} {distance:.2f}\n"
         edges_file.write(line)
+        a += 1
 
 edges_file.close()
 

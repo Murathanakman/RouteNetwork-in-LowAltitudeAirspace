@@ -5,10 +5,13 @@ from shapely import Point, LineString
 from shapely.geometry import shape
 import math
 import fiona
+from scipy.integrate import tplquad
+from math import log10
 
 # Constants
 NUMBER_OF_LAYERS = 5
 ALTITUDES = [45.72, 53.34, 60.96, 68.58, 76.2]
+NOISE_LEVELS = [80, 78, 76, 74, 72]
 ERROR_MARGIN = 1
 MAX_LENGTH = 2000 * math.sqrt(2) + ERROR_MARGIN
 STEP_SIZE = 3
@@ -150,14 +153,93 @@ for i in range(number_of_all_points - 1):
 
             if (is_successful):
                 for l in range(k, NUMBER_OF_LAYERS):
-                    # Check if the edge is already present for this layer to avoid duplicates
-                    if ([i, j] not in layers[l]["edges"] and [j, i] not in layers[l]["edges"]):
-                        layers[l]["edges"].append([i, j])  # Add edge in one direction
-                        layers[l]["edges"].append([j, i])  # Add edge in the reverse direction
-                        layers[l]["nodes"][i] = 1
-                        layers[l]["nodes"][j] = 1
+                    layers[l]["edges"].append([i, j])  # Add edge in one direction
+                    layers[l]["edges"].append([j, i])  # Add edge in the reverse direction
+                    layers[l]["nodes"][i] = 1
+                    layers[l]["nodes"][j] = 1
 
-# Print the number of nodes and edges of each layer
+                break
+
+# Calculate the noise cost of each link --- Tested
+min_noise = math.inf
+max_noise = -math.inf
+
+amabbs = geopandas.read_file("Datasets/Subzone AMABBs/SubzoneAMABBs3414.geojson")
+
+for i, layer in enumerate(layers):
+    Lh = NOISE_LEVELS[i]
+    h = ALTITUDES[i]
+
+    for edge in layer["edges"]:
+        edge_noise = 0
+        edge_length = LineString([all_points[edge[0]]["pointObj"], all_points[edge[1]]["pointObj"]]).length
+
+        x0 = all_points[edge[0]]["pointObj"].x
+        y0 = all_points[edge[0]]["pointObj"].y
+
+        x1 = all_points[edge[1]]["pointObj"].x
+        y1 = all_points[edge[1]]["pointObj"].y
+
+        is_x_coordinates_different = True
+
+        if (abs(x0 - x1) < ERROR_MARGIN):
+            is_x_coordinates_different = False
+
+        for j in range(0, len(amabbs)):
+            x_min = amabbs.x_min[j]
+            x_max = amabbs.x_max[j]
+            y_min = amabbs.y_min[j]
+            y_max = amabbs.y_max[j]
+            area = amabbs.area[j]
+
+            # Calculate the distance between edge and polygon --- Tested
+            distance = 0
+
+            if (is_x_coordinates_different):
+                f = lambda y, x, u: math.sqrt( (x - u)**2 + ( y - y0 - ( (u - x0) * (y1 - y0) ) / (x1 - x0) )**2 )
+                distance = (1 / (area * edge_length)) * tplquad(f, min(x0, x1), max(x0, x1), x_min, x_max, y_min, y_max)[0]
+            else:
+                f = lambda y, x, v: math.sqrt( (x - x0)**2 + (y - v)**2 )
+                distance = (1 / (area * edge_length)) * tplquad(f, min(y0, y1), max(y0, y1), x_min, x_max, y_min, y_max)[0]
+
+            # If distance is greater than threshold, continue to the next subzone
+            if ( distance > 2000 + ERROR_MARGIN):
+                continue
+
+            noise = 0
+            # Calculate the noise impact of the link on the subzone --- Tested
+            if (is_x_coordinates_different):
+                f = lambda y, x, u: Lh + 10 * log10( h**2 / ( h**2 + (x - u)**2 + ( y - y0 - ( (u - x0) * (y1 - y0) ) / (x1 - x0) )**2 ) )
+                noise = (1 / (area * edge_length)) * tplquad(f, min(x0, x1), max(x0, x1), x_min, x_max, y_min, y_max)[0]
+            else:
+                f = lambda y, x, v: Lh + 10 * log10( h**2 / ( h**2 + (x - x0)**2 + (y - v)**2 ) )
+                noise = (1 / (area * edge_length)) * tplquad(f, min(y0, y1), max(y0, y1), x_min, x_max, y_min, y_max)[0]
+
+            edge_noise += noise
+
+        edge.append(edge_noise)
+
+        if (edge_noise < min_noise):
+            min_noise = edge_noise
+
+        if (edge_noise > max_noise):
+            max_noise = edge_noise
+
+        print("End edge")          
+
+# Min-max normalization --- Tested
+for layer in layers:
+    for edge in layer["edges"]:
+        edge[2] = (edge[2] - min_noise) / (max_noise - min_noise)
+
+# Find vertical edges and their noise costs --- Not tested
+for i in range(0, len(vports_file) + len(dsites_file)):
+    min_position = -1
+    # TODO
+
+
+
+# Print the number of nodes and edges of each layer --- Tested
 for layer in layers:
     node_counter = 0
 
@@ -177,7 +259,7 @@ for i, point in enumerate(all_points):
 
 all_points_file.close()
 
-# Write the nodes and edges of layers in files --- NOT TESTED
+# Write the nodes and edges of layers in files --- Tested
 for i, layer in enumerate(layers):
     nodes_file_path = "Outputs/layer_" + str(i) + "_nodes.txt"
     edges_file_path = "Outputs/layer_" + str(i) + "_edges.txt"
@@ -193,14 +275,13 @@ for i, layer in enumerate(layers):
         nodes_file.write(line)
 
     for j, edge in enumerate(layer["edges"]):
-        line = str(edge[0]) + " " + str(edge[1]) + "\n"
+        line = str(edge[0]) + " " + str(edge[1]) + str(edge[2]) + "\n"
         edges_file.write(line)
 
     nodes_file.close()
     edges_file.close()
 
-
-
+'''
 # Calculate all edges' distance then Write in a file. Firstly read the edges from the file then calculate the distance between the points of the edges.(id_points, id_points) --- NOT TESTED
 # x'ler ve y'ler farkının karesi toplamının karekökü alınarak uzaklık hesaplanır.
 edges_file = open("../C/Datasets/layer_4_edges.txt", "w")
@@ -221,6 +302,7 @@ with open(edges_file_path, "r") as file:
         a += 1
 
 edges_file.close()
+'''
 
 
 

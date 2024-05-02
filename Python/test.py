@@ -1,6 +1,5 @@
-import geopandas
-from math import exp
+list1= [1,2,3]
+list2= [4,5,6]
 
-vports_file = geopandas.read_file("Datasets/Vertiports/Vertiports.geojson")
-
-print(len(vports_file))
+for list in [list1, list2]:
+    print(list)

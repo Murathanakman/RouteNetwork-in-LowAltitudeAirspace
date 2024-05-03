@@ -1,7 +1,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <cmath>
+#include <math.h>
 
 typedef enum
 {
@@ -185,49 +185,6 @@ void updateEdgeCosts(Graph *graph)
   }
 }
 
-int main()
-{
-  Graph graph;
-  initializeGraph(&graph);
-
-  loadNodesFromFile(&graph, "../Python/Outputs/layer_0_nodes.txt", layer0);
-  loadNodesFromFile(&graph, "../Python/Outputs/layer_1_nodes.txt", layer1);
-  loadNodesFromFile(&graph, "../Python/Outputs/layer_2_nodes.txt", layer2);
-  loadNodesFromFile(&graph, "../Python/Outputs/layer_3_nodes.txt", layer3);
-  loadNodesFromFile(&graph, "../Python/Outputs/layer_4_nodes.txt", layer4);
-
-  printf("Graf %d düğüm içermekte.\n", graph.numNodes);
-
-  loadVerticalEdgesFromFile(&graph, "../C/Datasets/Upward_edges.txt", UPWARD, 2000, 0);
-  loadVerticalEdgesFromFile(&graph, "../C/Datasets/Downward_edges.txt", DOWNWARD, 2000, 0);
-  loadHorizontalEdgesFromFile(&graph, "../C/Datasets/layer_0_edges.txt", layer0, layer0, HORIZONTAL, 0);
-  loadHorizontalEdgesFromFile(&graph, "../C/Datasets/layer_1_edges.txt", layer1, layer1, HORIZONTAL, 0);
-  loadHorizontalEdgesFromFile(&graph, "../C/Datasets/layer_2_edges.txt", layer2, layer2, HORIZONTAL, 0);
-  loadHorizontalEdgesFromFile(&graph, "../C/Datasets/layer_3_edges.txt", layer3, layer3, HORIZONTAL, 0);
-  loadHorizontalEdgesFromFile(&graph, "../C/Datasets/layer_4_edges.txt", layer4, layer4, HORIZONTAL, 0);
-
-  // Update edge costs
-  updateEdgeCosts(&graph);
-
-  // Print all edges in output3.txt in the graph
-  FILE *output3 = fopen("../Python/Outputs/output3.txt", "w");
-  for (int i = 0; i < graph.numEdges; i++)
-  {
-    Edge edge = graph.edges[i];
-    fprintf(output3, "%d %d %d %d %d %d %f %.2f\n", edge.id, edge.startNodeID, edge.endNodeID, edge.startLayer, edge.endLayer, edge.type, edge.length, edge.cost);
-  }
-
-  AdjListGraph adjGraph;
-  buildAdjListGraph(&adjGraph, &graph);
-
-  dijkstra(&adjGraph, 0, 10);
-
-  freeAdjListGraph(&adjGraph);
-  freeGraph(&graph);
-
-  return 0;
-}
-
 typedef struct EdgeNode
 {
   int vertex;            // Bitiş düğümü
@@ -341,4 +298,47 @@ void dijkstra(AdjListGraph *graph, int src, int dest)
     step = previous[step];
   }
   printf("\n");
+}
+
+int main()
+{
+  Graph graph;
+  initializeGraph(&graph);
+
+  loadNodesFromFile(&graph, "../Python/Outputs/layer_0_nodes.txt", layer0);
+  loadNodesFromFile(&graph, "../Python/Outputs/layer_1_nodes.txt", layer1);
+  loadNodesFromFile(&graph, "../Python/Outputs/layer_2_nodes.txt", layer2);
+  loadNodesFromFile(&graph, "../Python/Outputs/layer_3_nodes.txt", layer3);
+  loadNodesFromFile(&graph, "../Python/Outputs/layer_4_nodes.txt", layer4);
+
+  printf("Graf %d düğüm içermekte.\n", graph.numNodes);
+
+  loadVerticalEdgesFromFile(&graph, "../C/Datasets/Upward_edges.txt", UPWARD, 2000, 0);
+  loadVerticalEdgesFromFile(&graph, "../C/Datasets/Downward_edges.txt", DOWNWARD, 2000, 0);
+  loadHorizontalEdgesFromFile(&graph, "../C/Datasets/layer_0_edges.txt", layer0, layer0, HORIZONTAL, 0);
+  loadHorizontalEdgesFromFile(&graph, "../C/Datasets/layer_1_edges.txt", layer1, layer1, HORIZONTAL, 0);
+  loadHorizontalEdgesFromFile(&graph, "../C/Datasets/layer_2_edges.txt", layer2, layer2, HORIZONTAL, 0);
+  loadHorizontalEdgesFromFile(&graph, "../C/Datasets/layer_3_edges.txt", layer3, layer3, HORIZONTAL, 0);
+  loadHorizontalEdgesFromFile(&graph, "../C/Datasets/layer_4_edges.txt", layer4, layer4, HORIZONTAL, 0);
+
+  // Update edge costs
+  updateEdgeCosts(&graph);
+
+  // Print all edges in output3.txt in the graph
+  FILE *output3 = fopen("../Python/Outputs/output3.txt", "w");
+  for (int i = 0; i < graph.numEdges; i++)
+  {
+    Edge edge = graph.edges[i];
+    fprintf(output3, "%d %d %d %d %d %d %f %.2f\n", edge.id, edge.startNodeID, edge.endNodeID, edge.startLayer, edge.endLayer, edge.type, edge.length, edge.cost);
+  }
+
+  AdjListGraph adjGraph;
+  buildAdjListGraph(&adjGraph, &graph);
+
+  dijkstra(&adjGraph, 0, 10);
+
+  freeAdjListGraph(&adjGraph);
+  freeGraph(&graph);
+
+  return 0;
 }

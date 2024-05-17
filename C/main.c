@@ -32,8 +32,9 @@ typedef struct Path
   int *edgeIDs;
   int numNodes;
   int numEdges;
-  double length; // Path uzunluğu
-  double cost;   // Path maliyeti, modelinize göre hesaplanacak
+  double length;    // Path uzunluğu
+  double cost;      // Path maliyeti,
+  double noiseCost; // Path gürültü maliyeti
 } Path;
 
 typedef struct Edge
@@ -44,8 +45,9 @@ typedef struct Edge
   int endNodeID;
   Layer endLayer;
   EdgeType type;
-  double length; // Kenar uzunluğu
-  double cost;   // Kenar maliyeti, modelinize göre hesaplanacak
+  double length;    // Kenar uzunluğu
+  double cost;      // Kenar maliyeti,
+  double noiseCost; // Kenar gürültü maliyeti
 } Edge;
 
 typedef struct UAV
@@ -69,9 +71,9 @@ void addNode(Graph *graph, Node newNode)
   graph->numNodes++;
 }
 
-void addEdge(Graph *graph, int id, int startNodeID, int endNodeID, Layer startLayer, Layer endLayer, EdgeType type, double length, double cost)
+void addEdge(Graph *graph, int id, int startNodeID, int endNodeID, Layer startLayer, Layer endLayer, EdgeType type, double length, double cost, double noiseCost)
 {
-  Edge newEdge = {id, startNodeID, endNodeID, startLayer, endLayer, type, length, cost};
+  Edge newEdge = {id, startNodeID, endNodeID, startLayer, endLayer, type, length, cost, noiseCost};
   graph->edges = realloc(graph->edges, (graph->numEdges + 1) * sizeof(Edge));
   graph->edges[graph->numEdges] = newEdge;
   graph->numEdges++;
@@ -94,7 +96,7 @@ void freeGraph(Graph *graph)
 }
 
 // Dikey kenarları dosyadan okuyup grafa ekleyen fonksiyon
-void loadVerticalEdgesFromFile(Graph *graph, const char *filename, EdgeType type, double length, double cost)
+void loadVerticalEdgesFromFile(Graph *graph, const char *filename, EdgeType type, double length)
 {
   FILE *file = fopen(filename, "r");
   if (!file)
@@ -105,18 +107,19 @@ void loadVerticalEdgesFromFile(Graph *graph, const char *filename, EdgeType type
 
   int id, startNodeID, endNodeID;
   Layer startLayer, endLayer;
+  int cost, noiseCost;
 
   // fscanf ile okuma, sabit type, length ve cost değerlerini fonksiyon parametreleri olarak kullanır
-  while (fscanf(file, "%d %d %d %d %d", &id, &startNodeID, &endNodeID, &startLayer, &endLayer) == 5)
+  while (fscanf(file, "%d %d %d %d %lf %lf", &id, &startNodeID, &endNodeID, &startLayer, &endLayer, &cost, &noiseCost) == 7)
   {
-    addEdge(graph, id, startNodeID, endNodeID, startLayer, endLayer, type, length, cost);
+    addEdge(graph, id, startNodeID, endNodeID, startLayer, endLayer, cost, noiseCost, type, length);
   }
 
   fclose(file);
 }
 
 // Yatay kenarları dosyadan okuyup grafa ekleyen fonksiyon
-void loadHorizontalEdgesFromFile(Graph *graph, const char *filename, Layer startLayer, Layer endLayer, EdgeType type, double cost)
+void loadHorizontalEdgesFromFile(Graph *graph, const char *filename, Layer startLayer, Layer endLayer, EdgeType type)
 {
   FILE *file = fopen(filename, "r");
   if (!file)
@@ -131,7 +134,7 @@ void loadHorizontalEdgesFromFile(Graph *graph, const char *filename, Layer start
   // fscanf ile okuma, sabit type, length ve cost değerlerini fonksiyon parametreleri olarak kullanır
   while (fscanf(file, "%d %d %d %lf", &id, &startNodeID, &endNodeID, &length) == 4)
   {
-    addEdge(graph, id, startNodeID, endNodeID, startLayer, endLayer, type, length, cost);
+    addEdge(graph, id, startNodeID, endNodeID, startLayer, endLayer, type, length);
   }
 
   fclose(file);
@@ -198,8 +201,8 @@ int main()
 
   printf("Graf %d düğüm içermekte.\n", graph.numNodes);
 
-  loadVerticalEdgesFromFile(&graph, "../C/Datasets/Upward_edges.txt", UPWARD, 7.62, 0);
-  loadVerticalEdgesFromFile(&graph, "../C/Datasets/Downward_edges.txt", DOWNWARD, 7.62, 0);
+  loadVerticalEdgesFromFile(&graph, "../C/Datasets/Upward_edges.txt", UPWARD, 7.62);
+  loadVerticalEdgesFromFile(&graph, "../C/Datasets/Downward_edges.txt", DOWNWARD, 7.62);
   loadHorizontalEdgesFromFile(&graph, "../C/Datasets/layer_0_edges.txt", layer0, layer0, HORIZONTAL, 0);
   loadHorizontalEdgesFromFile(&graph, "../C/Datasets/layer_1_edges.txt", layer1, layer1, HORIZONTAL, 0);
   loadHorizontalEdgesFromFile(&graph, "../C/Datasets/layer_2_edges.txt", layer2, layer2, HORIZONTAL, 0);

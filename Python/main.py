@@ -8,12 +8,13 @@ import fiona
 from scipy.integrate import tplquad
 from math import log10
 from math import exp
+import csv
 
 # Constants
 NUMBER_OF_LAYERS = 5
-DIST_BETWEEN_LAYERS = 7.62
-ALTITUDES = [45.72, 53.34, 60.96, 68.58, 76.2]
-NOISE_LEVELS = [80, 78, 76, 74, 72]
+DIST_BETWEEN_LAYERS = 6.096
+ALTITUDES = [60.96, 67.056, 73.152, 79.248, 85.344]
+NOISE_LEVELS = [76, 74, 72, 70, 68]
 ERROR_MARGIN = 1
 MAX_LENGTH = 2000 * math.sqrt(2) + ERROR_MARGIN
 STEP_SIZE = 3
@@ -170,6 +171,29 @@ min_noise = math.inf
 max_noise = -math.inf
 amabbs = geopandas.read_file("Datasets/Subzone AMABBs/SubzoneAMABBs3414.geojson")
 
+# Retrieve populations --- Tested
+csv_file = open("Datasets/Subzone Populations/SubzonePopulations.csv", "r")
+csv_reader = csv.reader(csv_file, delimiter=',')
+csv_list = []
+for row in csv_reader:
+    csv_list.append([row[0], row[1]])
+
+populations = []
+
+for i in range(len(amabbs)):
+    desc = amabbs.Description[i]
+    desc = desc.split("<th>SUBZONE_N</th>")[1]
+    desc = desc.split("</td>")[0]
+    desc = desc.split("<td>")[1]
+    desc = desc.lower()
+
+    for row in csv_list:
+        if (desc in row[0].lower()):
+            populations.append(row[1])
+            break
+
+amabbs["population"] = populations
+
 for i, layer in enumerate(layers):
     Lh = NOISE_LEVELS[i]
     h = ALTITUDES[i]
@@ -207,6 +231,7 @@ for i, layer in enumerate(layers):
             y_min = amabbs.y_min[k]
             y_max = amabbs.y_max[k]
             area = amabbs.area[k]
+            population = amabbs.population[k]
 
             # Calculate the distance between edge and polygon --- Tested
             distance = 0
@@ -231,7 +256,7 @@ for i, layer in enumerate(layers):
                 f = lambda y, x, v: Lh + 10 * log10( h**2 / ( h**2 + (x - x0)**2 + (y - v)**2 ) )
                 noise = (1 / (area * edge_length)) * tplquad(f, min(y0, y1), max(y0, y1), x_min, x_max, y_min, y_max)[0]
 
-            edge_noise += noise
+            edge_noise += int(population) * int(noise)
 
         edge.append(edge_noise)
         next_edge.append(edge_noise)
@@ -302,6 +327,7 @@ for i, edge in enumerate(upward_edges):
         y_min = amabbs.y_min[j]
         y_max = amabbs.y_max[j]
         area = amabbs.area[j]
+        population = amabbs.population[j]
 
         # Calculate the distance between edge and polygon
         f = lambda y, x, h: math.sqrt( (x - x0)**2 + (y - y0)**2 )
@@ -315,7 +341,7 @@ for i, edge in enumerate(upward_edges):
         f = lambda y, x, h: ALTITUDES[edge[3]] + 10 * log10( h**2 / ( h**2 + (x - x0)**2 + (y - y0)**2 ) )
         noise = (1 / (area * DIST_BETWEEN_LAYERS)) * tplquad(f, ALTITUDES[edge[3]], ALTITUDES[edge[4]], x_min, x_max, y_min, y_max)[0]
 
-        edge_noise += noise
+        edge_noise += int(population) * int(noise)
 
     edge.append(edge_noise)
     downward_edges[i].append(edge_noise)

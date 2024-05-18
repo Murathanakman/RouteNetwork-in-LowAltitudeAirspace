@@ -9,7 +9,10 @@
 #define MAX_PATHS 10000 // Maximum candidate paths to hold, dinamik olabilir mi?
 #define TABLE_SIZE 10067 // Prime number as hash table size
 #define SIM_THRESHOLD 0.6
+#define COST_WEIGHT 0.5
+#define NOISE_COST_WEIGHT 0.5
 
+// Array to hold frequencies of edges
 int edge_frequencies[2018];
 
 // Limited Edge struct
@@ -120,20 +123,16 @@ Vertical_Graph *initializeVerticalGraph(int nodes, int edges) {
 // Check if 2 nodes are same
 int compareNodes(Node node_1, Node node_2) {
     // Compare each field
-    if (node_1.node_id != node_2.node_id) {
+    if (node_1.node_id != node_2.node_id || node_1.layer != node_2.layer) {
         return 0;
     }
-    if (node_1.layer != node_2.layer) {
-        return 0;
-    }
-
     // If all fields are equal, return 1, they are same
     return 1;
 }
 
 float findCommonEdgeCost(Horizontal_Graph *horizontal_graph,
                          Vertical_Graph *vertical_graph, Path *A, Path *B) {
-    float common_edges_length = 0;
+    float common_edges_cost = 0;
 
     // Iterate through all edges of path A
     for (int i = 0; i < A->num_nodes - 1; i++) {
@@ -145,12 +144,12 @@ float findCommonEdgeCost(Horizontal_Graph *horizontal_graph,
                 // common edge Check if edge is vertical, if yes use
                 // vertical_graph
                 if (A->nodes[i].layer != A->nodes[i + 1].layer) {
-                    common_edges_length +=
+                    common_edges_cost +=
                         vertical_graph->adjacency_matrix[A->nodes[i].node_id]
                                                         [A->nodes[i].layer]
                                                         [A->nodes[i + 1].layer];
                 } else {
-                    common_edges_length +=
+                    common_edges_cost +=
                         horizontal_graph
                             ->adjacency_matrix[A->nodes[i].node_id]
                                               [A->nodes[i + 1].node_id]
@@ -161,64 +160,83 @@ float findCommonEdgeCost(Horizontal_Graph *horizontal_graph,
         }
     }
 
-    return common_edges_length;
+    return common_edges_cost;
 }
 
 int calculatePathSimilarity(Horizontal_Graph *horizontal_graph,
                             Vertical_Graph *vertical_graph, Path *A, Path *B,
-                            int num_paths_in_A) {
-    float common_edges_length, total_cost;
+                            int num_paths_in_A, float *avg_sim) {
+    float common_edges_cost, total_cost;
+    float total_sim = 0;
+    int is_similar = 0;
     // Iterate through all paths in A
     for (int i = 0; i < num_paths_in_A; i++) {
         // Calculate length of common edges
-        common_edges_length =
+        common_edges_cost =
             findCommonEdgeCost(horizontal_graph, vertical_graph, &A[i], B);
         // Calculate total cost of 2 paths
         total_cost = A[i].cost + B->cost;
 
         // Calculate the similarity
-        float similarity = common_edges_length / total_cost;
-        // printf("Cost A: %f, Cost B: %f, Common edges cost: %f,    SIM: %f\n",
-        // A[i].cost, B->cost, common_edges_length, similarity);
+        float similarity = common_edges_cost / total_cost;
+        total_sim += similarity;
+        printf("Cost A: %f, Cost B: %f, Common edges cost: %f,    SIM: %f,    "
+               "Num_Paths_In_A: %d\n",
+               A[i].cost, B->cost, common_edges_cost, similarity,
+               num_paths_in_A);
+
         if (similarity > SIM_THRESHOLD) {
-            return 1; // Indicates that A has at least 1 path that is similar to
-                      // path we want to add
+            is_similar = 1; // Indicates that A has at least 1 path that is
+                            // similar to path we want to add
         }
     }
 
-    return 0; // Path we want to add is not similar enough to paths in current k
-              // shortest paths list
+    *avg_sim = total_sim / num_paths_in_A;
+    printf("Average Similarity: %f\n\n", *avg_sim);
+
+    return is_similar; // Path we want to add is not similar enough to paths in
+                       // current k shortest paths list
 }
 
 // Similarity function from Singapore paper
 int calculatePathSimilarity2(Horizontal_Graph *horizontal_graph,
                              Vertical_Graph *vertical_graph, Path *A, Path *B,
-                             int num_paths_in_A) {
-    float common_edges_length;
+                             int num_paths_in_A, float *avg_sim) {
+    float common_edges_cost;
+    float total_sim = 0;
+    int is_similar = 0;
     // Iterate through all paths in A
     for (int i = 0; i < num_paths_in_A; i++) {
         // Calculate length of common edges
-        common_edges_length =
+        common_edges_cost =
             findCommonEdgeCost(horizontal_graph, vertical_graph, &A[i], B);
 
         float path_cost_1 = A[i].cost * 2; // 2 times of cost for each path in A
         float path_cost_2 = B->cost * 2;   // 2 times of path cost of B
 
         // Calculate similarity
-        float similarity = (common_edges_length / path_cost_1) +
-                           (common_edges_length / path_cost_2);
+        float similarity = (common_edges_cost / path_cost_1) +
+                           (common_edges_cost / path_cost_2);
+        total_sim += similarity;
 
-        // printf("Cost A: %f, Cost B: %f, Common edges cost: %f,    SIM: %f\n",
-        //       A[i].cost, B->cost, common_edges_length, similarity);
+        printf("Cost A: %f, Cost B: %f, Common edges cost: %f,    SIM: %f,    "
+               "Num_Paths_In_A: %d\n",
+               A[i].cost, B->cost, common_edges_cost, similarity,
+               num_paths_in_A);
 
         if (similarity > SIM_THRESHOLD) {
-            return 1; // // Indicates that A has at least 1 path that is similar
-                      // to path we want to add
+            is_similar = 1;
+            // printf("\n\n");
+            // return 1; // // Indicates that A has at least 1 path that is
+            // similar
+            //  to path we want to add
         }
     }
+    *avg_sim = total_sim / num_paths_in_A;
+    printf("Average Similarity: %f\n\n", *avg_sim);
 
-    return 0; // Path we want to add is not similar enough to paths in current k
-              // shortest paths list
+    return is_similar; // Path we want to add is not similar enough to paths in
+                       // current k shortest paths list
 }
 
 // Compare function for sorting
@@ -343,7 +361,7 @@ void restoreVerticalGraph(Vertical_Graph *original, Vertical_Graph *copy) {
 void addHorizontalEdge(Horizontal_Graph *horizontal_graph, int from, int to,
                        int layer, float weight) {
     horizontal_graph->adjacency_matrix[from][to][layer] = weight;
-    horizontal_graph->adjacency_matrix[to][from][layer] = weight;
+    // horizontal_graph->adjacency_matrix[to][from][layer] = weight;
 }
 
 // Add vertical edge with weight to the graph
@@ -615,6 +633,8 @@ void edgeFrequenciesToFile(int num_edges) {
 int checkEdgeFrequencies(Path *path, LimitedEdge *limited_edges,
                          Horizontal_Graph *copy_horizontal_graph,
                          Vertical_Graph *copy_vertical_graph,
+                         Horizontal_Graph *horizontal_graph,
+                         Vertical_Graph *vertical_graph,
                          int num_limited_edges) {
     int num_removed_edges = 0;
     // Check the path
@@ -631,6 +651,7 @@ int checkEdgeFrequencies(Path *path, LimitedEdge *limited_edges,
                 // Remove edge from graph permanently
                 removeEdge(copy_horizontal_graph, copy_vertical_graph, node_1,
                            node_2);
+                removeEdge(horizontal_graph, vertical_graph, node_1, node_2);
                 num_removed_edges++;
                 break;
             }
@@ -846,7 +867,10 @@ Path dijkstra(Horizontal_Graph *horizontal_graph,
     return shortest_path;
 }
 
-Path *yenKShortestPaths(Horizontal_Graph *horizontal_graph,
+Path *yenKShortestPaths(int (*calculatePathSimilarity)(Horizontal_Graph *,
+                                                       Vertical_Graph *, Path *,
+                                                       Path *, int, float *),
+                        Horizontal_Graph *horizontal_graph,
                         Vertical_Graph *vertical_graph, Node source,
                         Node destination, int K, int *num_paths_in_A,
                         LimitedEdge *limited_edges, int num_limited_edges) {
@@ -1008,12 +1032,55 @@ Path *yenKShortestPaths(Horizontal_Graph *horizontal_graph,
         // Sort the potential k-shortest paths by cost.
         qsort(B, num_paths_in_B, sizeof(Path), comparePaths);
 
+        // Check lowest cost path if contains any edge that is at the limit
+        if (num_limited_edges > 0) {
+            int is_edge_limit =
+                checkEdgeLimit(&B[0], limited_edges, num_limited_edges);
+            while (is_edge_limit) {
+                free(B[0].nodes);
+                for (int i = 1; i < num_paths_in_B; i++) {
+                    B[i - 1] = B[i];
+                }
+                num_paths_in_B--;
+
+                if (num_paths_in_B == 0) {
+                    break;
+                }
+
+                is_edge_limit =
+                    checkEdgeLimit(&B[0], limited_edges, num_limited_edges);
+            }
+
+            if (num_paths_in_B == 0) {
+                printf("No more paths in B!(Edge Limit)\n\n");
+                break;
+            }
+        }
+
+        float min_sim = FLT_MAX;
+        float avg_sim;
+
+        Path temp_path;
+        temp_path.nodes = NULL;
+
         // Check lowest cost path similarity with all paths in A
         int is_similar = calculatePathSimilarity(
-            horizontal_graph, vertical_graph, A, &B[0],
-            k); // there are k paths in A currently(A => K - shortest path list)
+            horizontal_graph, vertical_graph, A, &B[0], k,
+            &avg_sim); // there are k paths in A currently(A => K - shortest
+                       // path list)
 
         while (is_similar) {
+            if (avg_sim < min_sim) {
+                min_sim = avg_sim;
+                if (temp_path.nodes != NULL) {
+                    free(temp_path.nodes);
+                }
+                temp_path.num_nodes = B[0].num_nodes;
+                temp_path.cost = B[0].cost;
+                temp_path.nodes = (Node *)malloc(B[0].num_nodes * sizeof(Node));
+                memcpy(temp_path.nodes, B[0].nodes,
+                       B[0].num_nodes * sizeof(Node));
+            }
             // Remove the lowest cost path from B, (shift)
             free(B[0].nodes);
             for (int i = 1; i < num_paths_in_B; i++) {
@@ -1025,64 +1092,51 @@ Path *yenKShortestPaths(Horizontal_Graph *horizontal_graph,
                 break;
             }
 
-            is_similar = calculatePathSimilarity(horizontal_graph,
-                                                 vertical_graph, A, &B[0], k);
+            is_similar = calculatePathSimilarity(
+                horizontal_graph, vertical_graph, A, &B[0], k, &avg_sim);
         }
 
         if (num_paths_in_B == 0) {
-            break;
-        }
+            A[k].cost = temp_path.cost;
+            A[k].num_nodes = temp_path.num_nodes;
+            A[k].nodes = (Node *)malloc(temp_path.num_nodes * sizeof(Node));
+            memcpy(A[k].nodes, temp_path.nodes,
+                   temp_path.num_nodes * sizeof(Node));
+            printf("No more paths in B!(Similarity)\n\n");
+        } else {
+            // Add the lowest cost path becomes the k-shortest path.
+            A[k].cost = B[0].cost;
+            A[k].num_nodes = B[0].num_nodes;
+            A[k].nodes = (Node *)malloc(B[0].num_nodes * sizeof(Node));
+            memcpy(A[k].nodes, B[0].nodes, B[0].num_nodes * sizeof(Node));
 
-        int is_edge_limit =
-            checkEdgeLimit(&B[0], limited_edges, num_limited_edges);
-        while (is_edge_limit) {
+            // Remove the lowest cost path from B, (shift)
             free(B[0].nodes);
             for (int i = 1; i < num_paths_in_B; i++) {
                 B[i - 1] = B[i];
             }
             num_paths_in_B--;
-
-            if (num_paths_in_B == 0) {
-                break;
-            }
-
-            is_edge_limit =
-                checkEdgeLimit(&B[0], limited_edges, num_limited_edges);
         }
-
-        if (num_paths_in_B == 0) {
-            break;
-        }
-
-        // Add the lowest cost path becomes the k-shortest path.
-        A[k].cost = B[0].cost;
-        A[k].num_nodes = B[0].num_nodes;
-        A[k].nodes = (Node *)malloc(B[0].num_nodes * sizeof(Node));
-        memcpy(A[k].nodes, B[0].nodes, B[0].num_nodes * sizeof(Node));
 
         // Update edge frequencies
         updateEdgeFrequencies(&A[k], 1);
 
         // Check edge frequencies and remove an edge from graph if necessary
-        int num_removed_edges =
-            checkEdgeFrequencies(&A[k], limited_edges, copy_horizontal_graph,
-                                 copy_vertical_graph, num_limited_edges);
-        if (num_removed_edges) { // If an edge removed
-            restoreHorizontalGraph(horizontal_graph, copy_horizontal_graph);
-            restoreVerticalGraph(vertical_graph, copy_vertical_graph);
+        if (num_limited_edges > 0) {
+            int num_removed_edges = checkEdgeFrequencies(
+                &A[k], limited_edges, copy_horizontal_graph,
+                copy_vertical_graph, horizontal_graph, vertical_graph,
+                num_limited_edges);
         }
 
-        k++; // New path in A
-
-        // Remove the lowest cost path from B, (shift)
-        free(B[0].nodes);
-        for (int i = 1; i < num_paths_in_B; i++) {
-            B[i - 1] = B[i];
+        if (temp_path.nodes != NULL) {
+            free(temp_path.nodes);
         }
-        num_paths_in_B--;
 
         // Print the next shortest path
-        printPath(&A[k - 1], output_file);
+        printPath(&A[k], output_file);
+
+        k++; // New path in A
     }
 
     // Free memory
@@ -1123,12 +1177,13 @@ int main() {
         initializeVerticalGraph(num_nodes, num_edges);
 
     int edge_id, start_node, end_node, start_layer, end_layer, edge_type;
-    float length, cost;
+    float length, cost, noise_cost;
 
     // Read edges from input file
     while (fscanf(input_file, "%d %d %d %d %d %d %f %f", &edge_id, &start_node,
                   &end_node, &start_layer, &end_layer, &edge_type, &length,
-                  &cost) == 8) {
+                  &cost) == 8) { // output güncellenince değiştir
+        // cost = (cost * COST_WEIGHT) + (noise_cost * NOISE_COST_WEIGHT);
         if (edge_type != 0) { // Add Vertical edge
             addVerticalEdge(vertical_graph, start_node, start_layer, end_layer,
                             cost);
@@ -1144,22 +1199,22 @@ int main() {
     fclose(input_file); // Close the file
 
     // Add edge ids we want to limit usage to array
-    LimitedEdge limited_edges[] = {{589, 2}, {1480, 2}, {1523, 2}};
+    LimitedEdge limited_edges[] = {};
     int num_limited_edges = sizeof(limited_edges) / sizeof(limited_edges[0]);
 
-    // {node_id, layer}
-    Node source = {0, 0};
-    Node destination = {0, 4};
+    // Source and Destination nodes {node ID, layer}
+    Node source = {67, 0};
+    Node destination = {89, 3};
 
     int num_paths_in_A; // How many paths are stored in A, could be less than
                         // expected k value
     int num_k_shortest_paths = 8;
 
     // Yen's algorithm
-    Path *k_shortest_paths =
-        yenKShortestPaths(horizontal_graph, vertical_graph, source, destination,
-                          num_k_shortest_paths, &num_paths_in_A, limited_edges,
-                          num_limited_edges);
+    Path *k_shortest_paths = yenKShortestPaths(
+        calculatePathSimilarity, horizontal_graph, vertical_graph, source,
+        destination, num_k_shortest_paths, &num_paths_in_A, limited_edges,
+        num_limited_edges);
 
     // Calculate mean and standard deviation of path costs from k-shortest paths
     // list

@@ -41,8 +41,8 @@ typedef struct Edge
 {
   int id;
   int startNodeID;
-  Layer startLayer;
   int endNodeID;
+  Layer startLayer;
   Layer endLayer;
   EdgeType type;
   double length;    // Kenar uzunluğu
@@ -73,10 +73,14 @@ void addNode(Graph *graph, Node newNode)
 
 void addEdge(Graph *graph, int id, int startNodeID, int endNodeID, Layer startLayer, Layer endLayer, EdgeType type, double length, double cost, double noiseCost)
 {
-  Edge newEdge = {id, startNodeID, endNodeID, startLayer, endLayer, type, length, cost, noiseCost};
-  graph->edges = realloc(graph->edges, (graph->numEdges + 1) * sizeof(Edge));
-  graph->edges[graph->numEdges] = newEdge;
-  graph->numEdges++;
+  Edge *newEdges = realloc(graph->edges, (graph->numEdges + 1) * sizeof(Edge));
+  if (!newEdges)
+  {
+    fprintf(stderr, "Memory allocation failed.\n");
+    return; // Or handle the error as needed
+  }
+  graph->edges = newEdges;
+  graph->edges[graph->numEdges++] = (Edge){id, startNodeID, endNodeID, startLayer, endLayer, type, length, cost, noiseCost};
 }
 
 void initializeGraph(Graph *graph)
@@ -110,9 +114,9 @@ void loadVerticalEdgesFromFile(Graph *graph, const char *filename, EdgeType type
   int cost, noiseCost;
 
   // fscanf ile okuma, sabit type, length ve cost değerlerini fonksiyon parametreleri olarak kullanır
-  while (fscanf(file, "%d %d %d %d %lf %lf", &id, &startNodeID, &endNodeID, &startLayer, &endLayer, &cost, &noiseCost) == 7)
+  while (fscanf(file, "%d %d %d %d %d %d %d", &id, &startNodeID, &endNodeID, &startLayer, &endLayer, &cost, &noiseCost) == 7)
   {
-    addEdge(graph, id, startNodeID, endNodeID, startLayer, endLayer, cost, noiseCost, type, length);
+    addEdge(graph, id, startNodeID, endNodeID, startLayer, endLayer, type, length, cost, noiseCost);
   }
 
   fclose(file);
@@ -129,12 +133,13 @@ void loadHorizontalEdgesFromFile(Graph *graph, const char *filename, Layer start
   }
 
   int id, startNodeID, endNodeID;
+  int cost, noiseCost;
   double length;
 
   // fscanf ile okuma, sabit type, length ve cost değerlerini fonksiyon parametreleri olarak kullanır
-  while (fscanf(file, "%d %d %d %lf", &id, &startNodeID, &endNodeID, &length) == 4)
+  while (fscanf(file, "%d %d %d %d %d %lf", &id, &startNodeID, &endNodeID, &cost, &noiseCost, &length) == 6)
   {
-    addEdge(graph, id, startNodeID, endNodeID, startLayer, endLayer, type, length);
+    addEdge(graph, id, startNodeID, endNodeID, startLayer, endLayer, type, length, cost, noiseCost);
   }
 
   fclose(file);
@@ -201,23 +206,25 @@ int main()
 
   printf("Graf %d düğüm içermekte.\n", graph.numNodes);
 
-  loadVerticalEdgesFromFile(&graph, "../C/Datasets/Upward_edges.txt", UPWARD, 7.62);
-  loadVerticalEdgesFromFile(&graph, "../C/Datasets/Downward_edges.txt", DOWNWARD, 7.62);
-  loadHorizontalEdgesFromFile(&graph, "../C/Datasets/layer_0_edges.txt", layer0, layer0, HORIZONTAL, 0);
-  loadHorizontalEdgesFromFile(&graph, "../C/Datasets/layer_1_edges.txt", layer1, layer1, HORIZONTAL, 0);
-  loadHorizontalEdgesFromFile(&graph, "../C/Datasets/layer_2_edges.txt", layer2, layer2, HORIZONTAL, 0);
-  loadHorizontalEdgesFromFile(&graph, "../C/Datasets/layer_3_edges.txt", layer3, layer3, HORIZONTAL, 0);
-  loadHorizontalEdgesFromFile(&graph, "../C/Datasets/layer_4_edges.txt", layer4, layer4, HORIZONTAL, 0);
+  loadVerticalEdgesFromFile(&graph, "../C/Datasetv1/Upward_edges.txt", UPWARD, 7.62);
+  // loadVerticalEdgesFromFile(&graph, "../C/Datasetv1/Downward_edges.txt", DOWNWARD, 7.62);
+  //  loadHorizontalEdgesFromFile(&graph, "../C/Datasetv2/layer_0_edges.txt", layer0, layer0, HORIZONTAL);
+  //  loadHorizontalEdgesFromFile(&graph, "../C/Datasetv2/layer_1_edges.txt", layer1, layer1, HORIZONTAL);
+  //  loadHorizontalEdgesFromFile(&graph, "../C/Datasetv2/layer_2_edges.txt", layer2, layer2, HORIZONTAL);
+  //  loadHorizontalEdgesFromFile(&graph, "../C/Datasetv2/layer_3_edges.txt", layer3, layer3, HORIZONTAL);
+  //  loadHorizontalEdgesFromFile(&graph, "../C/Datasetv2/layer_4_edges.txt", layer4, layer4, HORIZONTAL);
+
+  printf("Graf %d edge içermekte.\n", graph.numEdges);
 
   // Update edge costs
   updateEdgeCosts(&graph);
 
   // Print all edges in output3.txt in the graph
-  FILE *output3 = fopen("Datasets/output3.txt", "w");
+  FILE *output3 = fopen("Datasetsv2/output3.txt", "w");
   for (int i = 0; i < graph.numEdges; i++)
   {
     Edge edge = graph.edges[i];
-    fprintf(output3, "%d %d %d %d %d %d %.2f %.2f\n", edge.id, edge.startNodeID, edge.startLayer, edge.endNodeID, edge.endLayer, edge.type, edge.length, edge.cost);
+    fprintf(output3, "%d %d %d %d %d %d %.2f %.2f %.2f\n", edge.id, edge.startNodeID, edge.endNodeID, edge.startLayer, edge.endLayer, edge.type, edge.length, edge.cost, edge.noiseCost);
   }
   fclose(output3);
   freeGraph(&graph);

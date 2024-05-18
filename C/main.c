@@ -32,8 +32,9 @@ typedef struct Path
   int *edgeIDs;
   int numNodes;
   int numEdges;
-  double length; // Path uzunluğu
-  double cost;   // Path maliyeti, modelinize göre hesaplanacak
+  double length;    // Path uzunluğu
+  double cost;      // Path maliyeti,
+  double noiseCost; // Path gürültü maliyeti
 } Path;
 
 typedef struct Edge
@@ -44,8 +45,9 @@ typedef struct Edge
   int endNodeID;
   Layer endLayer;
   EdgeType type;
-  double length; // Kenar uzunluğu
-  double cost;   // Kenar maliyeti, modelinize göre hesaplanacak
+  double length;    // Kenar uzunluğu
+  double cost;      // Kenar maliyeti,
+  double noiseCost; // Kenar gürültü maliyeti
 } Edge;
 
 typedef struct UAV
@@ -69,9 +71,9 @@ void addNode(Graph *graph, Node newNode)
   graph->numNodes++;
 }
 
-void addEdge(Graph *graph, int id, int startNodeID, int endNodeID, Layer startLayer, Layer endLayer, EdgeType type, double length, double cost)
+void addEdge(Graph *graph, int id, int startNodeID, int endNodeID, Layer startLayer, Layer endLayer, EdgeType type, double length, double cost, double noiseCost)
 {
-  Edge newEdge = {id, startNodeID, endNodeID, startLayer, endLayer, type, length, cost};
+  Edge newEdge = {id, startNodeID, endNodeID, startLayer, endLayer, type, length, cost, noiseCost};
   graph->edges = realloc(graph->edges, (graph->numEdges + 1) * sizeof(Edge));
   graph->edges[graph->numEdges] = newEdge;
   graph->numEdges++;
@@ -94,7 +96,7 @@ void freeGraph(Graph *graph)
 }
 
 // Dikey kenarları dosyadan okuyup grafa ekleyen fonksiyon
-void loadVerticalEdgesFromFile(Graph *graph, const char *filename, EdgeType type, double length, double cost)
+void loadVerticalEdgesFromFile(Graph *graph, const char *filename, EdgeType type, double length)
 {
   FILE *file = fopen(filename, "r");
   if (!file)
@@ -105,18 +107,19 @@ void loadVerticalEdgesFromFile(Graph *graph, const char *filename, EdgeType type
 
   int id, startNodeID, endNodeID;
   Layer startLayer, endLayer;
+  int cost, noiseCost;
 
   // fscanf ile okuma, sabit type, length ve cost değerlerini fonksiyon parametreleri olarak kullanır
-  while (fscanf(file, "%d %d %d %d %d", &id, &startNodeID, &endNodeID, &startLayer, &endLayer) == 5)
+  while (fscanf(file, "%d %d %d %d %lf %lf", &id, &startNodeID, &endNodeID, &startLayer, &endLayer, &cost, &noiseCost) == 7)
   {
-    addEdge(graph, id, startNodeID, endNodeID, startLayer, endLayer, type, length, cost);
+    addEdge(graph, id, startNodeID, endNodeID, startLayer, endLayer, cost, noiseCost, type, length);
   }
 
   fclose(file);
 }
 
 // Yatay kenarları dosyadan okuyup grafa ekleyen fonksiyon
-void loadHorizontalEdgesFromFile(Graph *graph, const char *filename, Layer startLayer, Layer endLayer, EdgeType type, double cost)
+void loadHorizontalEdgesFromFile(Graph *graph, const char *filename, Layer startLayer, Layer endLayer, EdgeType type)
 {
   FILE *file = fopen(filename, "r");
   if (!file)
@@ -131,7 +134,7 @@ void loadHorizontalEdgesFromFile(Graph *graph, const char *filename, Layer start
   // fscanf ile okuma, sabit type, length ve cost değerlerini fonksiyon parametreleri olarak kullanır
   while (fscanf(file, "%d %d %d %lf", &id, &startNodeID, &endNodeID, &length) == 4)
   {
-    addEdge(graph, id, startNodeID, endNodeID, startLayer, endLayer, type, length, cost);
+    addEdge(graph, id, startNodeID, endNodeID, startLayer, endLayer, type, length);
   }
 
   fclose(file);
@@ -185,121 +188,6 @@ void updateEdgeCosts(Graph *graph)
   }
 }
 
-typedef struct EdgeNode
-{
-  int vertex;            // Bitiş düğümü
-  double cost;           // Bu kenarın maliyeti
-  struct EdgeNode *next; // Sonraki kenar
-} EdgeNode;
-
-typedef struct
-{
-  int numVertices;
-  EdgeNode **adjList; // Komşuluk listesi
-} AdjListGraph;
-
-void addEdgeToAdjList(AdjListGraph *graph, int src, int dest, double cost)
-{
-  EdgeNode *newNode = (EdgeNode *)malloc(sizeof(EdgeNode));
-  newNode->vertex = dest;
-  newNode->cost = cost;
-  newNode->next = graph->adjList[src];
-  graph->adjList[src] = newNode;
-}
-
-void buildAdjListGraph(AdjListGraph *adjGraph, Graph *origGraph)
-{
-  adjGraph->numVertices = origGraph->numNodes;
-  adjGraph->adjList = (EdgeNode **)malloc(adjGraph->numVertices * sizeof(EdgeNode *));
-  for (int i = 0; i < adjGraph->numVertices; i++)
-  {
-    adjGraph->adjList[i] = NULL;
-  }
-
-  for (int i = 0; i < origGraph->numEdges; i++)
-  {
-    Edge edge = origGraph->edges[i];
-    int srcIndex = edge.startNodeID; // Assumption: node IDs are 0-indexed and continuous
-    int destIndex = edge.endNodeID;
-    addEdgeToAdjList(adjGraph, srcIndex, destIndex, edge.cost);
-  }
-}
-
-void freeAdjListGraph(AdjListGraph *graph)
-{
-  for (int i = 0; i < graph->numVertices; i++)
-  {
-    EdgeNode *node = graph->adjList[i];
-    while (node != NULL)
-    {
-      EdgeNode *temp = node;
-      node = node->next;
-      free(temp);
-    }
-  }
-  free(graph->adjList);
-}
-
-int minDistance(double dist[], int sptSet[], int numVertices)
-{
-  double min = INFINITY;
-  int min_index;
-  for (int v = 0; v < numVertices; v++)
-  {
-    if (!sptSet[v] && dist[v] <= min)
-    {
-      min = dist[v];
-      min_index = v;
-    }
-  }
-  return min_index;
-}
-
-void dijkstra(AdjListGraph *graph, int src, int dest)
-{
-  int numVertices = graph->numVertices;
-  double dist[numVertices];
-  int sptSet[numVertices];
-  int previous[numVertices];
-
-  for (int i = 0; i < numVertices; i++)
-  {
-    dist[i] = INFINITY;
-    sptSet[i] = 0;
-    previous[i] = -1;
-  }
-
-  dist[src] = 0;
-
-  for (int count = 0; count < numVertices - 1; count++)
-  {
-    int u = minDistance(dist, sptSet, numVertices);
-    sptSet[u] = 1;
-
-    for (EdgeNode *node = graph->adjList[u]; node != NULL; node = node->next)
-    {
-      int v = node->vertex;
-      double weight = node->cost;
-      if (!sptSet[v] && dist[u] != INFINITY && dist[u] + weight < dist[v])
-      {
-        dist[v] = dist[u] + weight;
-        previous[v] = u;
-      }
-    }
-  }
-
-  // Yolu çıkarma ve gösterme
-  printf("Minimum cost path from %d to %d is %f\n", src, dest, dist[dest]);
-  int step = dest;
-  printf("Path: ");
-  while (step != -1)
-  {
-    printf("%d ", step);
-    step = previous[step];
-  }
-  printf("\n");
-}
-
 int main()
 {
   Graph graph;
@@ -313,8 +201,8 @@ int main()
 
   printf("Graf %d düğüm içermekte.\n", graph.numNodes);
 
-  loadVerticalEdgesFromFile(&graph, "../C/Datasets/Upward_edges.txt", UPWARD, 2000, 0);
-  loadVerticalEdgesFromFile(&graph, "../C/Datasets/Downward_edges.txt", DOWNWARD, 2000, 0);
+  loadVerticalEdgesFromFile(&graph, "../C/Datasets/Upward_edges.txt", UPWARD, 7.62);
+  loadVerticalEdgesFromFile(&graph, "../C/Datasets/Downward_edges.txt", DOWNWARD, 7.62);
   loadHorizontalEdgesFromFile(&graph, "../C/Datasets/layer_0_edges.txt", layer0, layer0, HORIZONTAL, 0);
   loadHorizontalEdgesFromFile(&graph, "../C/Datasets/layer_1_edges.txt", layer1, layer1, HORIZONTAL, 0);
   loadHorizontalEdgesFromFile(&graph, "../C/Datasets/layer_2_edges.txt", layer2, layer2, HORIZONTAL, 0);
@@ -325,19 +213,13 @@ int main()
   updateEdgeCosts(&graph);
 
   // Print all edges in output3.txt in the graph
-  FILE *output3 = fopen("../Python/Outputs/output3.txt", "w");
+  FILE *output3 = fopen("Datasets/output3.txt", "w");
   for (int i = 0; i < graph.numEdges; i++)
   {
     Edge edge = graph.edges[i];
-    fprintf(output3, "%d %d %d %d %d %d %f %.2f\n", edge.id, edge.startNodeID, edge.endNodeID, edge.startLayer, edge.endLayer, edge.type, edge.length, edge.cost);
+    fprintf(output3, "%d %d %d %d %d %d %.2f %.2f\n", edge.id, edge.startNodeID, edge.startLayer, edge.endNodeID, edge.endLayer, edge.type, edge.length, edge.cost);
   }
-
-  AdjListGraph adjGraph;
-  buildAdjListGraph(&adjGraph, &graph);
-
-  dijkstra(&adjGraph, 0, 10);
-
-  freeAdjListGraph(&adjGraph);
+  fclose(output3);
   freeGraph(&graph);
 
   return 0;

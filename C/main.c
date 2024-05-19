@@ -206,18 +206,18 @@ int main()
 
   printf("Graf %d düğüm içermekte.\n", graph.numNodes);
 
-  loadVerticalEdgesFromFile(&graph, "Datasetv2/Upward_edges.txt", UPWARD, 7.62);
-  loadVerticalEdgesFromFile(&graph, "Datasetv2/Downward_edges.txt", DOWNWARD, 7.62);
-  loadHorizontalEdgesFromFile(&graph, "Datasetv2/layer_0_edges.txt", layer0, layer0, HORIZONTAL);
-  loadHorizontalEdgesFromFile(&graph, "Datasetv2/layer_1_edges.txt", layer1, layer1, HORIZONTAL);
-  loadHorizontalEdgesFromFile(&graph, "Datasetv2/layer_2_edges.txt", layer2, layer2, HORIZONTAL);
-  loadHorizontalEdgesFromFile(&graph, "Datasetv2/layer_3_edges.txt", layer3, layer3, HORIZONTAL);
-  loadHorizontalEdgesFromFile(&graph, "Datasetv2/layer_4_edges.txt", layer4, layer4, HORIZONTAL);
+  loadVerticalEdgesFromFile(&graph, "Graph1/Upward_edges.txt", UPWARD, 7.62);
+  loadVerticalEdgesFromFile(&graph, "Graph1/Downward_edges.txt", DOWNWARD, 7.62);
+  loadHorizontalEdgesFromFile(&graph, "Graph1/layer_0_edges.txt", layer0, layer0, HORIZONTAL);
+  loadHorizontalEdgesFromFile(&graph, "Graph1/layer_1_edges.txt", layer1, layer1, HORIZONTAL);
+  loadHorizontalEdgesFromFile(&graph, "Graph1/layer_2_edges.txt", layer2, layer2, HORIZONTAL);
+  loadHorizontalEdgesFromFile(&graph, "Graph1/layer_3_edges.txt", layer3, layer3, HORIZONTAL);
+  loadHorizontalEdgesFromFile(&graph, "Graph1/layer_4_edges.txt", layer4, layer4, HORIZONTAL);
 
   printf("Graf %d edge içermekte.\n", graph.numEdges);
 
   // Print all edges in output3.txt in the graph
-  FILE *output3 = fopen("Datasetv2/output3.txt", "w");
+  FILE *output3 = fopen("Graph1/output3.txt", "w");
   for (int i = 0; i < graph.numEdges; i++)
   {
     Edge edge = graph.edges[i];

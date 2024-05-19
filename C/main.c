@@ -48,6 +48,7 @@ typedef struct Edge
   double length;    // Kenar uzunluğu
   double cost;      // Kenar maliyeti,
   double noiseCost; // Kenar gürültü maliyeti
+  double totalCost; // Kenar toplam maliyeti
 } Edge;
 
 typedef struct UAV
@@ -71,7 +72,7 @@ void addNode(Graph *graph, Node newNode)
   graph->numNodes++;
 }
 
-void addEdge(Graph *graph, int id, int startNodeID, int endNodeID, Layer startLayer, Layer endLayer, EdgeType type, double length, double cost, double noiseCost)
+void addEdge(Graph *graph, int id, int startNodeID, int endNodeID, Layer startLayer, Layer endLayer, EdgeType type, double length, double cost, double noiseCost, double totalCost)
 {
   Edge *newEdges = realloc(graph->edges, (graph->numEdges + 1) * sizeof(Edge));
   if (!newEdges)
@@ -80,7 +81,7 @@ void addEdge(Graph *graph, int id, int startNodeID, int endNodeID, Layer startLa
     return; // Or handle the error as needed
   }
   graph->edges = newEdges;
-  graph->edges[graph->numEdges++] = (Edge){id, startNodeID, endNodeID, startLayer, endLayer, type, length, cost, noiseCost};
+  graph->edges[graph->numEdges++] = (Edge){id, startNodeID, endNodeID, startLayer, endLayer, type, length, cost, noiseCost, totalCost};
 }
 
 void initializeGraph(Graph *graph)
@@ -116,7 +117,7 @@ void loadVerticalEdgesFromFile(Graph *graph, const char *filename, EdgeType type
   // fscanf ile okuma, sabit type, length ve cost değerlerini fonksiyon parametreleri olarak kullanır
   while (fscanf(file, "%d %d %d %d %d %lf %lf", &id, &startNodeID, &endNodeID, &startLayer, &endLayer, &cost, &noiseCost) == 7)
   {
-    addEdge(graph, id, startNodeID, endNodeID, startLayer, endLayer, type, length, cost, noiseCost);
+    addEdge(graph, id, startNodeID, endNodeID, startLayer, endLayer, type, length, cost, noiseCost, 0.0);
   }
 
   fclose(file);
@@ -139,7 +140,7 @@ void loadHorizontalEdgesFromFile(Graph *graph, const char *filename, Layer start
   // fscanf ile okuma, sabit type, length ve cost değerlerini fonksiyon parametreleri olarak kullanır
   while (fscanf(file, "%d %d %d %lf %lf %lf", &id, &startNodeID, &endNodeID, &cost, &noiseCost, &length) == 6)
   {
-    addEdge(graph, id, startNodeID, endNodeID, startLayer, endLayer, type, length, cost, noiseCost);
+    addEdge(graph, id, startNodeID, endNodeID, startLayer, endLayer, type, length, cost, noiseCost, 0.0);
   }
 
   fclose(file);
@@ -164,32 +165,16 @@ void loadNodesFromFile(Graph *graph, const char *filename, Layer layer)
   fclose(file);
 }
 
-// Graph yapısındaki tüm edge'lerin cost değerlerini güncelleyen fonksiyon
-void updateEdgeCosts(Graph *graph)
+// Calculate the total cost of the edge
+void updateTotalCost(Graph *graph)
 {
-  double u = 1;
-  double h = 0.005;
-  double d = 0.5;
-
+  double a, b;
+  a = 0.5;
+  b = 0.5;
   for (int i = 0; i < graph->numEdges; i++)
   {
     Edge *edge = &graph->edges[i];
-    // edge->cost = ...; // Modelinize göre edge maliyetini hesaplayın
-    if (edge->type == HORIZONTAL)
-    {
-      edge->cost = h * edge->length;
-    }
-    else
-    {
-      if (edge->type == UPWARD)
-      {
-        edge->cost = u * edge->length;
-      }
-      else
-      {
-        edge->cost = d * edge->length;
-      }
-    }
+    edge->totalCost = (a * edge->cost) + (b * edge->noiseCost);
   }
 }
 
@@ -216,12 +201,15 @@ int main()
 
   printf("Graf %d edge içermekte.\n", graph.numEdges);
 
+  // Update the cost of the edges
+  updateTotalCost(&graph);
+
   // Print all edges in output3.txt in the graph
-  FILE *output3 = fopen("Graph1/output3.txt", "w");
+  FILE *output3 = fopen("Graph1/Output.txt", "w");
   for (int i = 0; i < graph.numEdges; i++)
   {
     Edge edge = graph.edges[i];
-    fprintf(output3, "%d %d %d %d %d %d %.2f %.2f %.2f\n", edge.id, edge.startNodeID, edge.endNodeID, edge.startLayer, edge.endLayer, edge.type, edge.length, edge.cost, edge.noiseCost);
+    fprintf(output3, "%d %d %d %d %d %d %.2f %.3f %.3f %.3f\n", edge.id, edge.startNodeID, edge.endNodeID, edge.startLayer, edge.endLayer, edge.type, edge.length, edge.cost, edge.noiseCost, edge.totalCost);
   }
   fclose(output3);
   freeGraph(&graph);

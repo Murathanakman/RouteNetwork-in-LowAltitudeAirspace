@@ -1056,7 +1056,7 @@ Path *yenKShortestPaths(int (*calculatePathSimilarity)(Horizontal_Graph *,
             }
 
             if (num_paths_in_B == 0) {
-                printf("No more paths in B!(Edge Limit)\n\n");
+                //printf("No more paths in B!(Edge Limit)\n\n");
                 break;
             }
         }
@@ -1107,7 +1107,7 @@ Path *yenKShortestPaths(int (*calculatePathSimilarity)(Horizontal_Graph *,
             A[k].nodes = (Node *)malloc(temp_path.num_nodes * sizeof(Node));
             memcpy(A[k].nodes, temp_path.nodes,
                    temp_path.num_nodes * sizeof(Node));
-            printf("No more paths in B!(Similarity)\n\n");
+            //printf("No more paths in B!(Similarity)\n\n");
         } else {
             // Add the lowest cost path becomes the k-shortest path.
             A[k].cost = B[0].cost;
@@ -1157,7 +1157,7 @@ Path *yenKShortestPaths(int (*calculatePathSimilarity)(Horizontal_Graph *,
     // Close output file
     fclose(output_file);
 
-    printf("Number of similar paths added: %d\n", num_similar_paths_added);
+    //printf("Number of similar paths added: %d\n", num_similar_paths_added);
 
     // return k-shortest-paths (at most k)
     return A;

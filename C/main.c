@@ -111,10 +111,10 @@ void loadVerticalEdgesFromFile(Graph *graph, const char *filename, EdgeType type
 
   int id, startNodeID, endNodeID;
   Layer startLayer, endLayer;
-  int cost, noiseCost;
+  double cost, noiseCost;
 
   // fscanf ile okuma, sabit type, length ve cost değerlerini fonksiyon parametreleri olarak kullanır
-  while (fscanf(file, "%d %d %d %d %d %d %d", &id, &startNodeID, &endNodeID, &startLayer, &endLayer, &cost, &noiseCost) == 7)
+  while (fscanf(file, "%d %d %d %d %d %lf %lf", &id, &startNodeID, &endNodeID, &startLayer, &endLayer, &cost, &noiseCost) == 7)
   {
     addEdge(graph, id, startNodeID, endNodeID, startLayer, endLayer, type, length, cost, noiseCost);
   }
@@ -133,11 +133,11 @@ void loadHorizontalEdgesFromFile(Graph *graph, const char *filename, Layer start
   }
 
   int id, startNodeID, endNodeID;
-  int cost, noiseCost;
+  double cost, noiseCost;
   double length;
 
   // fscanf ile okuma, sabit type, length ve cost değerlerini fonksiyon parametreleri olarak kullanır
-  while (fscanf(file, "%d %d %d %d %d %lf", &id, &startNodeID, &endNodeID, &cost, &noiseCost, &length) == 6)
+  while (fscanf(file, "%d %d %d %lf %lf %lf", &id, &startNodeID, &endNodeID, &cost, &noiseCost, &length) == 6)
   {
     addEdge(graph, id, startNodeID, endNodeID, startLayer, endLayer, type, length, cost, noiseCost);
   }
@@ -206,21 +206,18 @@ int main()
 
   printf("Graf %d düğüm içermekte.\n", graph.numNodes);
 
-  loadVerticalEdgesFromFile(&graph, "../C/Datasetv1/Upward_edges.txt", UPWARD, 7.62);
-  // loadVerticalEdgesFromFile(&graph, "../C/Datasetv1/Downward_edges.txt", DOWNWARD, 7.62);
-  //  loadHorizontalEdgesFromFile(&graph, "../C/Datasetv2/layer_0_edges.txt", layer0, layer0, HORIZONTAL);
-  //  loadHorizontalEdgesFromFile(&graph, "../C/Datasetv2/layer_1_edges.txt", layer1, layer1, HORIZONTAL);
-  //  loadHorizontalEdgesFromFile(&graph, "../C/Datasetv2/layer_2_edges.txt", layer2, layer2, HORIZONTAL);
-  //  loadHorizontalEdgesFromFile(&graph, "../C/Datasetv2/layer_3_edges.txt", layer3, layer3, HORIZONTAL);
-  //  loadHorizontalEdgesFromFile(&graph, "../C/Datasetv2/layer_4_edges.txt", layer4, layer4, HORIZONTAL);
+  loadVerticalEdgesFromFile(&graph, "Datasetv2/Upward_edges.txt", UPWARD, 7.62);
+  loadVerticalEdgesFromFile(&graph, "Datasetv2/Downward_edges.txt", DOWNWARD, 7.62);
+  loadHorizontalEdgesFromFile(&graph, "Datasetv2/layer_0_edges.txt", layer0, layer0, HORIZONTAL);
+  loadHorizontalEdgesFromFile(&graph, "Datasetv2/layer_1_edges.txt", layer1, layer1, HORIZONTAL);
+  loadHorizontalEdgesFromFile(&graph, "Datasetv2/layer_2_edges.txt", layer2, layer2, HORIZONTAL);
+  loadHorizontalEdgesFromFile(&graph, "Datasetv2/layer_3_edges.txt", layer3, layer3, HORIZONTAL);
+  loadHorizontalEdgesFromFile(&graph, "Datasetv2/layer_4_edges.txt", layer4, layer4, HORIZONTAL);
 
   printf("Graf %d edge içermekte.\n", graph.numEdges);
 
-  // Update edge costs
-  updateEdgeCosts(&graph);
-
   // Print all edges in output3.txt in the graph
-  FILE *output3 = fopen("Datasetsv2/output3.txt", "w");
+  FILE *output3 = fopen("Datasetv2/output3.txt", "w");
   for (int i = 0; i < graph.numEdges; i++)
   {
     Edge edge = graph.edges[i];

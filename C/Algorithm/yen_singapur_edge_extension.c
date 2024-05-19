@@ -9,11 +9,11 @@
 #define MAX_PATHS 10000 // Maximum candidate paths to hold, dinamik olabilir mi?
 #define TABLE_SIZE 10067 // Prime number as hash table size
 #define SIM_THRESHOLD 0.6
-#define COST_WEIGHT 0.5
+#define FLIGHT_COST_WEIGHT 0.5
 #define NOISE_COST_WEIGHT 0.5
 
 // Array to hold frequencies of edges
-int edge_frequencies[2018];
+int edge_frequencies[2018]; // change with actual number of edges
 
 // Limited Edge struct
 typedef struct {
@@ -180,11 +180,12 @@ int calculatePathSimilarity(Horizontal_Graph *horizontal_graph,
         // Calculate the similarity
         float similarity = common_edges_cost / total_cost;
         total_sim += similarity;
+        /*
         printf("Cost A: %f, Cost B: %f, Common edges cost: %f,    SIM: %f,    "
                "Num_Paths_In_A: %d\n",
                A[i].cost, B->cost, common_edges_cost, similarity,
                num_paths_in_A);
-
+        */
         if (similarity > SIM_THRESHOLD) {
             is_similar = 1; // Indicates that A has at least 1 path that is
                             // similar to path we want to add
@@ -192,7 +193,7 @@ int calculatePathSimilarity(Horizontal_Graph *horizontal_graph,
     }
 
     *avg_sim = total_sim / num_paths_in_A;
-    printf("Average Similarity: %f\n\n", *avg_sim);
+    //printf("Average Similarity: %f\n\n", *avg_sim);
 
     return is_similar; // Path we want to add is not similar enough to paths in
                        // current k shortest paths list
@@ -219,10 +220,12 @@ int calculatePathSimilarity2(Horizontal_Graph *horizontal_graph,
                            (common_edges_cost / path_cost_2);
         total_sim += similarity;
 
+        /*
         printf("Cost A: %f, Cost B: %f, Common edges cost: %f,    SIM: %f,    "
                "Num_Paths_In_A: %d\n",
                A[i].cost, B->cost, common_edges_cost, similarity,
                num_paths_in_A);
+        */
 
         if (similarity > SIM_THRESHOLD) {
             is_similar = 1;
@@ -233,7 +236,7 @@ int calculatePathSimilarity2(Horizontal_Graph *horizontal_graph,
         }
     }
     *avg_sim = total_sim / num_paths_in_A;
-    printf("Average Similarity: %f\n\n", *avg_sim);
+    //printf("Average Similarity: %f\n\n", *avg_sim);
 
     return is_similar; // Path we want to add is not similar enough to paths in
                        // current k shortest paths list
@@ -874,6 +877,7 @@ Path *yenKShortestPaths(int (*calculatePathSimilarity)(Horizontal_Graph *,
                         Vertical_Graph *vertical_graph, Node source,
                         Node destination, int K, int *num_paths_in_A,
                         LimitedEdge *limited_edges, int num_limited_edges) {
+    int num_similar_paths_added = 0;
     // Original matrices (will be used to restore the graph later)
     Horizontal_Graph *copy_horizontal_graph =
         copyHorizontalGraph(horizontal_graph);
@@ -1097,6 +1101,7 @@ Path *yenKShortestPaths(int (*calculatePathSimilarity)(Horizontal_Graph *,
         }
 
         if (num_paths_in_B == 0) {
+            num_similar_paths_added++;
             A[k].cost = temp_path.cost;
             A[k].num_nodes = temp_path.num_nodes;
             A[k].nodes = (Node *)malloc(temp_path.num_nodes * sizeof(Node));
@@ -1152,6 +1157,8 @@ Path *yenKShortestPaths(int (*calculatePathSimilarity)(Horizontal_Graph *,
     // Close output file
     fclose(output_file);
 
+    printf("Number of similar paths added: %d\n", num_similar_paths_added);
+
     // return k-shortest-paths (at most k)
     return A;
 }
@@ -1159,7 +1166,7 @@ Path *yenKShortestPaths(int (*calculatePathSimilarity)(Horizontal_Graph *,
 int main() {
     // Input file
     FILE *input_file;
-    char input_filename[] = "../Datasets/output3.txt";
+    char input_filename[] = "../Graph1/Output.txt";
 
     // Open input file
     input_file = fopen(input_filename, "r");
@@ -1168,8 +1175,8 @@ int main() {
         return 1;
     }
 
-    int num_nodes = 114;  // hardcoded
-    int num_edges = 2018; // hardcoded
+    int num_nodes = 114;  // hardcoded, change with actual number of nodes
+    int num_edges = 2018; // hardcoded, change with actual number of edges
 
     Horizontal_Graph *horizontal_graph =
         initializeHorizontalGraph(num_nodes, num_edges);
@@ -1177,19 +1184,18 @@ int main() {
         initializeVerticalGraph(num_nodes, num_edges);
 
     int edge_id, start_node, end_node, start_layer, end_layer, edge_type;
-    float length, cost, noise_cost;
+    float length, total_cost, flight_cost, noise_cost;
 
     // Read edges from input file
-    while (fscanf(input_file, "%d %d %d %d %d %d %f %f", &edge_id, &start_node,
+    while (fscanf(input_file, "%d %d %d %d %d %d %f %f %f %f", &edge_id, &start_node,
                   &end_node, &start_layer, &end_layer, &edge_type, &length,
-                  &cost) == 8) { // output güncellenince değiştir
-        // cost = (cost * COST_WEIGHT) + (noise_cost * NOISE_COST_WEIGHT);
+                  &flight_cost, &noise_cost, &total_cost) == 10) {
         if (edge_type != 0) { // Add Vertical edge
             addVerticalEdge(vertical_graph, start_node, start_layer, end_layer,
-                            cost);
+                            total_cost);
         } else { // Add Horizontal edge
             addHorizontalEdge(horizontal_graph, start_node, end_node,
-                              start_layer, cost);
+                              start_layer, total_cost);
         }
         // Insert edge with edge_id to hash table, we will use it while
         // calculating edge frequencies
@@ -1202,17 +1208,37 @@ int main() {
     LimitedEdge limited_edges[] = {};
     int num_limited_edges = sizeof(limited_edges) / sizeof(limited_edges[0]);
 
+    // Create an array of sources
+    Node sources[] = {{0, 0}, {1, 0}, {3, 0}, {4, 0}, {6, 0}, {2, 1}, {5, 1}};
+    // Create an array of destinations
+    Node destinations[] = {{7, 0}, {11, 0}, {14, 0}, {15, 0}, {17, 0}, {18, 0},
+                           {8, 1}, {9, 1},  {10, 2}, {12, 3}, {16, 3}, {13, 4}};
+
     // Source and Destination nodes {node ID, layer}
-    Node source = {67, 0};
-    Node destination = {89, 3};
+    //Node source = {67, 0};
+    //Node destination = {89, 3};
 
     int num_paths_in_A; // How many paths are stored in A, could be less than
                         // expected k value
     int num_k_shortest_paths = 8;
 
+    // Iterate through each source-destination pair and run the Yen algorithm
+    for (int i = 0; i < sizeof(sources) / sizeof(sources[0]); i++) {
+        for (int j = 0; j < sizeof(destinations) / sizeof(destinations[0]);
+             j++) {
+            // Yen's algorithm
+            Path *k_shortest_paths = yenKShortestPaths(calculatePathSimilarity,
+                horizontal_graph, vertical_graph, sources[i], destinations[j],
+                num_k_shortest_paths, &num_paths_in_A, limited_edges, num_limited_edges);
+        }
+    }
+
+    edgeFrequenciesToFile(num_edges);
+
+    /*
     // Yen's algorithm
     Path *k_shortest_paths = yenKShortestPaths(
-        calculatePathSimilarity, horizontal_graph, vertical_graph, source,
+        calculatePathSimilarity2, horizontal_graph, vertical_graph, source,
         destination, num_k_shortest_paths, &num_paths_in_A, limited_edges,
         num_limited_edges);
 
@@ -1247,6 +1273,7 @@ int main() {
 
     // Print edge frequencies to a file(Edge_ID frequency)
     edgeFrequenciesToFile(num_edges);
+    */
 
     return 0;
 }

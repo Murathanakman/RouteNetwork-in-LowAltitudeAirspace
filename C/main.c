@@ -169,8 +169,8 @@ void loadNodesFromFile(Graph *graph, const char *filename, Layer layer)
 void updateTotalCost(Graph *graph)
 {
   double a, b;
-  a = 0.25;
-  b = 0.75;
+  a = 0.75;
+  b = 0.25;
   for (int i = 0; i < graph->numEdges; i++)
   {
     Edge *edge = &graph->edges[i];
@@ -183,21 +183,21 @@ int main()
   Graph graph;
   initializeGraph(&graph);
 
-  loadNodesFromFile(&graph, "../Python/Outputs/layer_0_nodes.txt", layer0);
-  loadNodesFromFile(&graph, "../Python/Outputs/layer_1_nodes.txt", layer1);
-  loadNodesFromFile(&graph, "../Python/Outputs/layer_2_nodes.txt", layer2);
-  loadNodesFromFile(&graph, "../Python/Outputs/layer_3_nodes.txt", layer3);
-  loadNodesFromFile(&graph, "../Python/Outputs/layer_4_nodes.txt", layer4);
+  loadNodesFromFile(&graph, "../Python/Outputs4/layer_0_nodes.txt", layer0);
+  loadNodesFromFile(&graph, "../Python/Outputs4/layer_1_nodes.txt", layer1);
+  loadNodesFromFile(&graph, "../Python/Outputs4/layer_2_nodes.txt", layer2);
+  loadNodesFromFile(&graph, "../Python/Outputs4/layer_3_nodes.txt", layer3);
+  loadNodesFromFile(&graph, "../Python/Outputs4/layer_4_nodes.txt", layer4);
 
   printf("Graf %d düğüm içermekte.\n", graph.numNodes);
 
-  loadVerticalEdgesFromFile(&graph, "Graph1/Upward_edges.txt", UPWARD, 7.62);
-  loadVerticalEdgesFromFile(&graph, "Graph1/Downward_edges.txt", DOWNWARD, 7.62);
-  loadHorizontalEdgesFromFile(&graph, "Graph1/layer_0_edges.txt", layer0, layer0, HORIZONTAL);
-  loadHorizontalEdgesFromFile(&graph, "Graph1/layer_1_edges.txt", layer1, layer1, HORIZONTAL);
-  loadHorizontalEdgesFromFile(&graph, "Graph1/layer_2_edges.txt", layer2, layer2, HORIZONTAL);
-  loadHorizontalEdgesFromFile(&graph, "Graph1/layer_3_edges.txt", layer3, layer3, HORIZONTAL);
-  loadHorizontalEdgesFromFile(&graph, "Graph1/layer_4_edges.txt", layer4, layer4, HORIZONTAL);
+  loadVerticalEdgesFromFile(&graph, "Graph3/Upward_edges.txt", UPWARD, 7.62);
+  loadVerticalEdgesFromFile(&graph, "Graph3/Downward_edges.txt", DOWNWARD, 7.62);
+  loadHorizontalEdgesFromFile(&graph, "Graph3/layer_0_edges.txt", layer0, layer0, HORIZONTAL);
+  loadHorizontalEdgesFromFile(&graph, "Graph3/layer_1_edges.txt", layer1, layer1, HORIZONTAL);
+  loadHorizontalEdgesFromFile(&graph, "Graph3/layer_2_edges.txt", layer2, layer2, HORIZONTAL);
+  loadHorizontalEdgesFromFile(&graph, "Graph3/layer_3_edges.txt", layer3, layer3, HORIZONTAL);
+  loadHorizontalEdgesFromFile(&graph, "Graph3/layer_4_edges.txt", layer4, layer4, HORIZONTAL);
 
   printf("Graf %d edge içermekte.\n", graph.numEdges);
 
@@ -205,7 +205,7 @@ int main()
   updateTotalCost(&graph);
 
   // Print all edges in output3.txt in the graph
-  FILE *output3 = fopen("Graph1/Output.txt", "w");
+  FILE *output3 = fopen("Graph3/Output.txt", "w");
   for (int i = 0; i < graph.numEdges; i++)
   {
     Edge edge = graph.edges[i];

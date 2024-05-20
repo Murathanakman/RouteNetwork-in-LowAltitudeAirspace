@@ -169,8 +169,8 @@ void loadNodesFromFile(Graph *graph, const char *filename, Layer layer)
 void updateTotalCost(Graph *graph)
 {
   double a, b;
-  a = 0.5;
-  b = 0.5;
+  a = 0.25;
+  b = 0.75;
   for (int i = 0; i < graph->numEdges; i++)
   {
     Edge *edge = &graph->edges[i];

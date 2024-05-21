@@ -183,21 +183,21 @@ int main()
   Graph graph;
   initializeGraph(&graph);
 
-  loadNodesFromFile(&graph, "../Python/Outputs2/layer_0_nodes.txt", layer0);
-  loadNodesFromFile(&graph, "../Python/Outputs2/layer_1_nodes.txt", layer1);
-  loadNodesFromFile(&graph, "../Python/Outputs2/layer_2_nodes.txt", layer2);
-  loadNodesFromFile(&graph, "../Python/Outputs2/layer_3_nodes.txt", layer3);
-  loadNodesFromFile(&graph, "../Python/Outputs2/layer_4_nodes.txt", layer4);
+  loadNodesFromFile(&graph, "../Python/Outputs5/layer_0_nodes.txt", layer0);
+  loadNodesFromFile(&graph, "../Python/Outputs5/layer_1_nodes.txt", layer1);
+  loadNodesFromFile(&graph, "../Python/Outputs5/layer_2_nodes.txt", layer2);
+  loadNodesFromFile(&graph, "../Python/Outputs5/layer_3_nodes.txt", layer3);
+  loadNodesFromFile(&graph, "../Python/Outputs5/layer_4_nodes.txt", layer4);
 
   printf("Graf %d düğüm içermekte.\n", graph.numNodes);
 
-  loadVerticalEdgesFromFile(&graph, "Graph2/Upward_edges.txt", UPWARD, 7.62);
-  loadVerticalEdgesFromFile(&graph, "Graph2/Downward_edges.txt", DOWNWARD, 7.62);
-  loadHorizontalEdgesFromFile(&graph, "Graph2/layer_0_edges.txt", layer0, layer0, HORIZONTAL);
-  loadHorizontalEdgesFromFile(&graph, "Graph2/layer_1_edges.txt", layer1, layer1, HORIZONTAL);
-  loadHorizontalEdgesFromFile(&graph, "Graph2/layer_2_edges.txt", layer2, layer2, HORIZONTAL);
-  loadHorizontalEdgesFromFile(&graph, "Graph2/layer_3_edges.txt", layer3, layer3, HORIZONTAL);
-  loadHorizontalEdgesFromFile(&graph, "Graph2/layer_4_edges.txt", layer4, layer4, HORIZONTAL);
+  loadVerticalEdgesFromFile(&graph, "Graph3/Upward_edges.txt", UPWARD, 7.62);
+  loadVerticalEdgesFromFile(&graph, "Graph3/Downward_edges.txt", DOWNWARD, 7.62);
+  loadHorizontalEdgesFromFile(&graph, "Graph3/layer_0_edges.txt", layer0, layer0, HORIZONTAL);
+  loadHorizontalEdgesFromFile(&graph, "Graph3/layer_1_edges.txt", layer1, layer1, HORIZONTAL);
+  loadHorizontalEdgesFromFile(&graph, "Graph3/layer_2_edges.txt", layer2, layer2, HORIZONTAL);
+  loadHorizontalEdgesFromFile(&graph, "Graph3/layer_3_edges.txt", layer3, layer3, HORIZONTAL);
+  loadHorizontalEdgesFromFile(&graph, "Graph3/layer_4_edges.txt", layer4, layer4, HORIZONTAL);
 
   printf("Graf %d edge içermekte.\n", graph.numEdges);
 

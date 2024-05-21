@@ -205,7 +205,7 @@ int main()
   updateTotalCost(&graph);
 
   // Print all edges in output3.txt in the graph
-  FILE *output3 = fopen("Graph2/Output.txt", "w");
+  FILE *output3 = fopen("Graph3/Output.txt", "w");
   for (int i = 0; i < graph.numEdges; i++)
   {
     Edge edge = graph.edges[i];

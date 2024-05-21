@@ -295,7 +295,7 @@ layers = {
 }
 
 # Renkler listesi (Her katman için bir renk)
-layer_colors = ['green', 'orange', 'black', 'magenta']
+layer_colors = ['green', 'orange', 'black', 'magenta', 'yellow']
 
 # Dikey kenarlar çizilecek düğüm ID'leri (Vertiports)
 vertical_nodes_vertiports = [0, 1, 2, 3, 4, 5, 6]
@@ -314,9 +314,9 @@ ax = fig.add_subplot(111, projection='3d')
 
 # Her bir katman için düğümleri ve kenarları çizme
 layer_ids = sorted(layers.keys())
-for layer_id in layer_ids:
+for i, layer_id in enumerate(layer_ids):
     data = layers[layer_id]
-    layer_color = layer_colors[layer_id % len(layer_colors)]  # Katman numarasına göre renk seçimi
+    layer_color = layer_colors[i % len(layer_colors)]  # Katman numarasına göre renk seçimi
 
     # Düğümleri çiz
     for node in data["nodes"]:
@@ -352,8 +352,8 @@ for layer_id in layer_ids:
                 x, y = node_coords[node]
                 ax.plot([x, x], [y, y], [layer_id, next_layer], color=dsites_color)  # Dikey kenarı çiz
 
-ax.set_xlabel('X')
-ax.set_ylabel('Y')
-ax.set_zlabel('Layer')
+ax.set_xlabel('X (m)')
+ax.set_ylabel('Y (m)')
+ax.set_zlabel('Z (m)')
 
 plt.show()

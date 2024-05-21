@@ -136,7 +136,7 @@ def read_edges(file_name, id_range, columns):
 
 # Input dosyasını oku
 layer_counts = {}
-with open("edge_frequencies_bizim_sim2.txt", 'r') as file:
+with open("edge_frequencies_orijinal_sim2.txt", 'r') as file:
     for line in file:
         edge_id, count = map(int, line.strip().split())
         layer_counts[edge_id] = count
@@ -198,9 +198,9 @@ for edge_id, edge_data in all_edges.items():
         
         ax.plot(x_coords, y_coords, z_coords, color=color)
 
-ax.set_xlabel('X Koordinatı')
-ax.set_ylabel('Y Koordinatı')
-ax.set_zlabel('Katman (Layer)')
-ax.set_title('3D Edge Heatmap')
+ax.set_xlabel('X (m)')
+ax.set_ylabel('Y (m)')
+ax.set_zlabel('Z (m)')
+ax.set_title('Edge Heatmap')
 
 plt.show()

@@ -204,20 +204,24 @@ for layer in layers:
 
 
 
-# 
-edges_file = open("Outputs2/layer_1_edges.txt", "w")
-edges_file_path = "layer_1_edges_temp.txt"
+
+edges_file = open("layer_4_edges_temp.txt", "w")
+edges_file_path = "Outputs5/layer_4_edges.txt"
+
+edge_id = 1375 # Başlangıç değeri 1 olan ID'yi başlat
 
 with open(edges_file_path, "r") as file:
     for line in file:
         edge = line.split(" ")
         id_point1 = int(edge[0])
         id_point2 = int(edge[1])
+        x = float(edge[2])
+        y = float(edge[3])
         point1 = all_points[id_point1]["pointObj"]
         point2 = all_points[id_point2]["pointObj"]
-        distance = math.sqrt(
-            (point1.x - point2.x) ** 2 + (point1.y - point2.y) ** 2)
-        line = str(id_point1) + " " + str(id_point2) + " " + str(distance) + "\n"
+        distance = math.sqrt((point1.x - point2.x) ** 2 + (point1.y - point2.y) ** 2)
+        line = f"{edge_id} {id_point1} {id_point2} {x} {y} {distance}\n"
         edges_file.write(line)
+        edge_id += 1  # ID'yi her döngüde bir arttır
 
 edges_file.close()

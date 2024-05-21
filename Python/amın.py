@@ -206,9 +206,9 @@ for layer in layers:
 
 
 edges_file = open("layer_4_edges_temp.txt", "w")
-edges_file_path = "Outputs2/layer_4_edges.txt"
+edges_file_path = "Outputs5/layer_4_edges.txt"
 
-edge_id = 2113 # Başlangıç değeri 1 olan ID'yi başlat
+edge_id = 1375 # Başlangıç değeri 1 olan ID'yi başlat
 
 with open(edges_file_path, "r") as file:
     for line in file:

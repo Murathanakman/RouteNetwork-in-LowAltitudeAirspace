@@ -121,13 +121,21 @@ node_coords = {
     113: (6855.960521450146, 33455.35727934503)
 }
 
-paths = [
-    [0, 0, 0, 1, 0, 2, 0, 3, 0, 4],
-    [0, 0, 0, 1, 0, 2, 34, 2, 45, 2, 56, 2, 7, 2, 7, 3, 7, 4, 56, 4, 45, 4, 34, 4, 0, 4],
-    [0, 0, 0, 1, 0, 2, 0, 3, 34, 3, 44, 3, 56, 3, 7, 3, 7, 4, 56, 4, 45, 4, 34, 4, 0, 4],
-    [0, 0, 0, 1, 0, 2, 34, 2, 45, 2, 56, 2, 7, 2, 7, 3, 56, 3, 45, 3, 34, 3, 0, 3, 0, 4] 
+paths1 = [
+    [0, 0, 0, 1, 0, 2, 0, 3, 0, 4, 34, 4, 44, 4, 54, 4, 53, 4, 52, 4, 51, 4, 62, 4, 72, 4, 71, 4, 77, 4, 84, 4, 12, 4, 12, 3],
+    [0, 0, 0, 1, 0, 2, 0, 3, 0, 4, 34, 4, 44, 4, 54, 4, 8, 4, 53, 4, 52, 4, 51, 4, 62, 4, 72, 4, 71, 4, 77, 4, 84, 4, 12, 4, 12, 3],
+    [0, 0, 0, 1, 0, 2, 0, 3, 0, 4, 34, 4, 44, 4, 54, 4, 8, 4, 8, 3, 53, 3, 52, 3, 63, 3, 72, 3, 71, 3, 77, 3, 84, 3, 12, 3],
+    [0, 0, 0, 1, 0, 2, 0, 3, 0, 4, 34, 4, 44, 4, 54, 4, 8, 4, 8, 3, 53, 3, 52, 3, 63, 3, 72, 3, 71, 3, 78, 3, 77, 3, 84, 3, 12, 3],
+    [0, 0, 0, 1, 0, 2, 0, 3, 0, 4, 27, 4, 34, 4, 44, 4, 54, 4, 53, 4, 52, 4, 51, 4, 62, 4, 72, 4, 71, 4, 77, 4, 84, 4, 12, 4, 12, 3]
 ]
 
+paths = [
+    [0, 0, 0, 1, 0, 2, 0, 3, 0, 4, 34, 4, 44, 4, 54, 4, 65, 4, 74, 4, 81, 4, 16, 4, 16, 3],
+    [0, 0, 0, 1, 0, 2, 0, 3, 0, 4, 27, 4, 34, 4, 44, 4, 54, 4, 65, 4, 74, 4, 81, 4, 16, 4, 16, 3],
+    [0, 0, 0, 1, 0, 2, 0, 3, 34, 3, 45, 3, 56, 3, 55, 3, 65, 3, 74, 3, 81, 3, 16, 3],
+    [0, 0, 0, 1, 0, 2, 0, 3, 27, 3, 34, 3, 45, 3, 56, 3, 55, 3, 65, 3, 74, 3, 81, 3, 16, 3],
+    [0, 0, 0, 1, 0, 2, 0, 3, 34, 3, 44, 3, 56, 3, 55, 3, 65, 3, 74, 3, 81, 3, 16, 3],
+]
 # Animasyon için figür ve 3D eksenlerin oluşturulması
 fig = plt.figure()
 ax = fig.add_subplot(111, projection='3d')
@@ -135,32 +143,51 @@ ax = fig.add_subplot(111, projection='3d')
 # En uzun yolun uzunluğunu hesaplama
 max_length = max(len(path) for path in paths) // 2
 
+# Renkler ve etiketler için bir liste oluşturma
+colors = ['black', 'blue', 'red', 'orange', 'green']
+labels = ['1. SP', '2. SP', '3. SP', '4. SP', '5. SP']
+
+# Katman yükseklikleri
+layer_heights = {
+    0: 150,
+    1: 175,
+    2: 200,
+    3: 225,
+    4: 250
+}
+
 # Yolları çizmek
 lines = []
-for path in paths:
+for path, color in zip(paths, colors):
     x_coords, y_coords, z_coords = [], [], []
     for i in range(0, len(path), 2):
         node_id = path[i]
         layer = path[i + 1]
-        x, y = node_coords[node_id]
+        x, y = node_coords[node_id]  # Doğru koordinatlar alınıyor
         x_coords.append(x)
         y_coords.append(y)
-        z_coords.append(layer * 100)  # Z ekseni katman değeri
-
-    line, = ax.plot(x_coords, y_coords, z_coords, marker='o')
+        z_coords.append(layer_heights[layer]) 
+    # Daha kalın ve opak çizgiler
+    line, = ax.plot(x_coords, y_coords, z_coords, marker='x', color=color, alpha=0.9, linewidth=1, markersize=2)
     lines.append(line)
 
-# Animasyon fonksiyonu
+# Etiketleri grafiğe ekleme
+for color, label in zip(colors, labels):
+    ax.plot([], [], color=color, label=label, linewidth=4)
+
+ax.legend(loc='upper left', fontsize=10, title='k = 5', title_fontsize='large', shadow=True, fancybox=True, bbox_to_anchor=(0.05, 1.15))
+
+# Z eksenini yollar arasında farklılaştırma yok
 def update(frame):
     for line, path in zip(lines, paths):
         x_coords, y_coords, z_coords = [], [], []
         for i in range(0, min(frame * 2, len(path)), 2):
             node_id = path[i]
             layer = path[i + 1]
-            x, y = node_coords[node_id]
+            x, y = node_coords[node_id]  # Doğru koordinatlar alınıyor
             x_coords.append(x)
             y_coords.append(y)
-            z_coords.append(layer * 100)
+            z_coords.append(layer_heights[layer])  # Doğru z-ekseni yükseklikleri
         line.set_data(x_coords, y_coords)
         line.set_3d_properties(z_coords)
 
@@ -168,9 +195,9 @@ def update(frame):
 
 ani = FuncAnimation(fig, update, frames=np.arange(0, max_length + 1), interval=500, blit=True)
 
-ax.set_xlabel('X Koordinatı')
-ax.set_ylabel('Y Koordinatı')
-ax.set_zlabel('Katman (Layer)')
-ax.set_title('3D Yol Animasyonu')
+
+ax.set_xlabel('X (m)')
+ax.set_ylabel('Y (m)')
+ax.set_zlabel('Z (m)')
 
 plt.show()

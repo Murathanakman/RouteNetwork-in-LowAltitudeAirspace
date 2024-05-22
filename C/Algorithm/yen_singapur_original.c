@@ -17,8 +17,8 @@
 #define VERTICAL_SPEED 2    // 2 m/s average speed of traffic flow vertical
 
 // Array to hold frequencies of edges
-int edge_frequencies[2018]; // change with actual number of edges
-int edge_frequencies_local[2018]; // Local frequencies for metric 2, change with actual number of edges
+int edge_frequencies[2688]; // change with actual number of edges
+int edge_frequencies_local[2688]; // Local frequencies for metric 2, change with actual number of edges
 
 // Limited Edge struct
 typedef struct {
@@ -491,22 +491,30 @@ void printPath(Path *path, FILE *fp) {
     fprintf(fp, "\n");
 }
 
-float calculateMean(float od_pairs_cost[], int num_od_pairs) {
+float calculateMean(float od_pairs_cost[], int num_od_pairs,
+                    int num_paths_not_found) {
     float sum = 0;
     for (int i = 0; i < num_od_pairs; i++) {
+        if (od_pairs_cost[i] == 0) {
+            continue;
+        }
         sum += od_pairs_cost[i];
     }
 
-    return sum / (float)num_od_pairs;
+    return sum / (float)(num_od_pairs - num_paths_not_found);
 }
 
-float calculateSD(float od_pairs_cost[], float mean, int num_od_pairs) {
+float calculateSD(float od_pairs_cost[], float mean, int num_od_pairs,
+                  int num_paths_not_found) {
     float values = 0;
     for (int i = 0; i < num_od_pairs; i++) {
+        if (od_pairs_cost[i] == 0) {
+            continue;
+        }
         values += pow(od_pairs_cost[i] - mean, 2);
     }
 
-    float variance = values / (float)num_od_pairs;
+    float variance = values / (float)(num_od_pairs - num_paths_not_found);
 
     // Calculate standard deviation
     float standard_deviation = sqrt(variance);
@@ -1287,7 +1295,7 @@ Path *yenKShortestPaths(int (*calculatePathSimilarity)(Horizontal_Graph *,
 int main() {
     // Input file
     FILE *input_file;
-    char input_filename[] = "../Graph 1/Output_050_050.txt";
+    char input_filename[] = "../Graph 2/Output_050_050.txt";
 
     // Open input file
     input_file = fopen(input_filename, "r");
@@ -1297,7 +1305,7 @@ int main() {
     }
 
     int num_nodes = 114;  // hardcoded, change with actual number of nodes
-    int num_edges = 2018; // hardcoded, change with actual number of edges
+    int num_edges = 2688; // hardcoded, change with actual number of edges
 
     // For cost version
     Horizontal_Graph *horizontal_graph =
@@ -1347,12 +1355,12 @@ int main() {
     int num_destinations = sizeof(destinations) / sizeof(destinations[0]);
 
     // Source and Destination nodes {node ID, layer}
-    // Node source = {67, 0};
-    // Node destination = {89, 3};
+    Node source = {0, 0};
+    Node destination = {13, 4};
 
     int num_paths_in_A; // How many paths are stored in A, could be less than
                         // expected k value
-    int num_k_shortest_paths = 20;
+    int num_k_shortest_paths = 5;
 
     int num_od_pairs =
         num_sources * num_destinations; // Total number of OD pairs
@@ -1362,7 +1370,7 @@ int main() {
     float metric2_od_pairs_cost[num_od_pairs]; // Cost according to metric 2
 
     float sum = 0; // Metric 1
-    int path_not_found = 0;
+    int num_paths_not_found = 0;
     // Iterate through each source-destination pair and run the Yen algorithm
     int k = 0;
     for (int i = 0; i < num_sources; i++) {
@@ -1376,7 +1384,7 @@ int main() {
                 metric1_od_pairs_cost[k] = 0;
                 metric2_od_pairs_cost[k] = 0;
                 k++;
-                path_not_found++;
+                num_paths_not_found++;
                 continue;
             }
 
@@ -1394,12 +1402,12 @@ int main() {
         }
     }
 
-    printf("Paths not found: %d\n\n", path_not_found);
+    printf("Paths not found: %d\n\n", num_paths_not_found);
 
     // Metric 1
-    float metric1_mean = calculateMean(metric1_od_pairs_cost, num_od_pairs);
+    float metric1_mean = calculateMean(metric1_od_pairs_cost, num_od_pairs, num_paths_not_found);
     float metric1_standard_deviation =
-        calculateSD(metric1_od_pairs_cost, metric1_mean, num_od_pairs);
+        calculateSD(metric1_od_pairs_cost, metric1_mean, num_od_pairs, num_paths_not_found);
 
     printf("Metric 1 Mean: %f\n", metric1_mean);
     printf("Metric 1 Standard Deviation: %f\n", metric1_standard_deviation);
@@ -1407,9 +1415,9 @@ int main() {
     printf("\n\n");
 
     // Metric 2
-    float metric2_mean = calculateMean(metric2_od_pairs_cost, num_od_pairs);
+    float metric2_mean = calculateMean(metric2_od_pairs_cost, num_od_pairs, num_paths_not_found);
     float metric2_standard_deviation =
-        calculateSD(metric2_od_pairs_cost, metric2_mean, num_od_pairs);
+        calculateSD(metric2_od_pairs_cost, metric2_mean, num_od_pairs, num_paths_not_found);
 
     printf("Metric 2 Mean: %f\n", metric2_mean);
     printf("Metric 2 Standard Deviation: %f\n", metric2_standard_deviation);

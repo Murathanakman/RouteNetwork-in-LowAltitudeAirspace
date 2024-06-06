@@ -5,8 +5,8 @@
 #include <stdlib.h>
 #include <string.h>
 
-#define LAYER_COUNT 5   // How many layers
-#define MAX_PATHS 10000 // Maximum candidate paths to hold, dinamik olabilir mi?
+#define LAYER_COUNT 5    // How many layers
+#define MAX_PATHS 10000  // Maximum candidate paths to hold, dinamik olabilir mi?
 #define TABLE_SIZE 10067 // Prime number as hash table size
 #define SIM_THRESHOLD 0.6
 #define FLIGHT_COST_WEIGHT 0.5
@@ -18,25 +18,35 @@
 #define EDGE_LIMIT 84
 
 // Array to hold frequencies of edges
-int edge_frequencies[2688];       // change with actual number of edges
-int edge_frequencies_local[2688]; // Local frequencies for metric 2, change with
+int edge_frequencies[2018];       // change with actual number of edges
+int edge_frequencies_local[2018]; // Local frequencies for metric 2, change with
                                   // actual number of edges
 
+int protected_node_ids[] = {1, 2, 3};           // Örnek olarak 1, 2, 3 kimlikli düğümler
+int protected_edge_ids[][2] = {{1, 2}, {3, 4}}; // Örnek olarak (1,2) ve (3,4) kenarları
+int num_protected_nodes = 3;
+int num_protected_edges = 2;
+
+int total_paths = 0; // Total number of paths found
+
 // Limited Edge struct
-typedef struct {
+typedef struct
+{
     int edge_id;
     int limit;
 } LimitedEdge;
 
 // Edge struct
-typedef struct {
+typedef struct
+{
     int start_node_id;
     int end_node_id;
     int start_layer;
     int end_layer;
 } Edge;
 
-typedef struct HashEntry {
+typedef struct HashEntry
+{
     Edge key;               // With given edge, we get the edge_id
     int value;              // edge_id
     struct HashEntry *next; // Pointer to next entry in case of collision
@@ -45,27 +55,31 @@ typedef struct HashEntry {
 HashEntry *edgeTable[TABLE_SIZE] = {NULL};
 
 // Node struct
-typedef struct {
+typedef struct
+{
     int node_id;
     int layer; // On which layer nodes is located
 } Node;
 
 // Path struct
-typedef struct {
+typedef struct
+{
     Node *nodes;
     float cost;    // Distance from start node to end node
     int num_nodes; // Number of nodes in the path
 } Path;
 
 // Horizontal Graph struct
-typedef struct {
+typedef struct
+{
     int nodes;
     int edges;
     float ***adjacency_matrix;
 } Horizontal_Graph;
 
 // Vertical Graph struct
-typedef struct {
+typedef struct
+{
     int nodes;
     int edges;
     float ***adjacency_matrix;
@@ -73,7 +87,8 @@ typedef struct {
 
 // Initialize Horizontal Graph with a given number of nodes (only for horizontal
 // edges on layers)
-Horizontal_Graph *initializeHorizontalGraph(int nodes, int edges) {
+Horizontal_Graph *initializeHorizontalGraph(int nodes, int edges)
+{
     Horizontal_Graph *horizontal_graph =
         (Horizontal_Graph *)malloc(sizeof(Horizontal_Graph));
     horizontal_graph->nodes = nodes;
@@ -82,13 +97,16 @@ Horizontal_Graph *initializeHorizontalGraph(int nodes, int edges) {
     // Allocate memory for the adjacency matrix
     horizontal_graph->adjacency_matrix =
         (float ***)malloc(nodes * sizeof(float **));
-    for (int i = 0; i < nodes; i++) {
+    for (int i = 0; i < nodes; i++)
+    {
         horizontal_graph->adjacency_matrix[i] =
             (float **)malloc(nodes * sizeof(float *));
-        for (int j = 0; j < nodes; j++) {
+        for (int j = 0; j < nodes; j++)
+        {
             horizontal_graph->adjacency_matrix[i][j] =
                 (float *)malloc(LAYER_COUNT * sizeof(float));
-            for (int k = 0; k < LAYER_COUNT; k++) {
+            for (int k = 0; k < LAYER_COUNT; k++)
+            {
                 horizontal_graph->adjacency_matrix[i][j][k] =
                     0; // matrix[from][to][which_layer] -> cost of traveling
                        // from source node to sink node at given layer
@@ -101,7 +119,8 @@ Horizontal_Graph *initializeHorizontalGraph(int nodes, int edges) {
 
 // Initialize  Vertical Graph with a given number of nodes (only for vertical
 // edges between layers)
-Vertical_Graph *initializeVerticalGraph(int nodes, int edges) {
+Vertical_Graph *initializeVerticalGraph(int nodes, int edges)
+{
     Vertical_Graph *vertical_graph =
         (Vertical_Graph *)malloc(sizeof(Vertical_Graph));
     vertical_graph->nodes = nodes;
@@ -110,13 +129,16 @@ Vertical_Graph *initializeVerticalGraph(int nodes, int edges) {
     // Allocate memory for the adjacency matrix
     vertical_graph->adjacency_matrix =
         (float ***)malloc(nodes * sizeof(float **));
-    for (int i = 0; i < nodes; i++) {
+    for (int i = 0; i < nodes; i++)
+    {
         vertical_graph->adjacency_matrix[i] =
             (float **)malloc(LAYER_COUNT * sizeof(float *));
-        for (int j = 0; j < LAYER_COUNT; j++) {
+        for (int j = 0; j < LAYER_COUNT; j++)
+        {
             vertical_graph->adjacency_matrix[i][j] =
                 (float *)malloc(LAYER_COUNT * sizeof(float));
-            for (int k = 0; k < LAYER_COUNT; k++) {
+            for (int k = 0; k < LAYER_COUNT; k++)
+            {
                 vertical_graph->adjacency_matrix[i][j][k] =
                     0; // matrix[node][from_which_layer][to_which_layer]
                        // (ascending or descending), cost is 1000 or 2000
@@ -128,9 +150,11 @@ Vertical_Graph *initializeVerticalGraph(int nodes, int edges) {
 }
 
 // Check if 2 nodes are same
-int compareNodes(Node node_1, Node node_2) {
+int compareNodes(Node node_1, Node node_2)
+{
     // Compare each field
-    if (node_1.node_id != node_2.node_id || node_1.layer != node_2.layer) {
+    if (node_1.node_id != node_2.node_id || node_1.layer != node_2.layer)
+    {
         return 0;
     }
     // If all fields are equal, return 1, they are same
@@ -138,24 +162,31 @@ int compareNodes(Node node_1, Node node_2) {
 }
 
 float findCommonEdgeCost(Horizontal_Graph *horizontal_graph,
-                         Vertical_Graph *vertical_graph, Path *A, Path *B) {
+                         Vertical_Graph *vertical_graph, Path *A, Path *B)
+{
     float common_edges_cost = 0;
 
     // Iterate through all edges of path A
-    for (int i = 0; i < A->num_nodes - 1; i++) {
+    for (int i = 0; i < A->num_nodes - 1; i++)
+    {
         // Check if the identical edge exists in path we want to add
-        for (int j = 0; j < B->num_nodes - 1; j++) {
+        for (int j = 0; j < B->num_nodes - 1; j++)
+        {
             if (compareNodes(A->nodes[i], B->nodes[j]) &&
-                compareNodes(A->nodes[i + 1], B->nodes[j + 1])) {
+                compareNodes(A->nodes[i + 1], B->nodes[j + 1]))
+            {
                 // Increase the length of common edges by the weight of the
                 // common edge Check if edge is vertical, if yes use
                 // vertical_graph
-                if (A->nodes[i].layer != A->nodes[i + 1].layer) {
+                if (A->nodes[i].layer != A->nodes[i + 1].layer)
+                {
                     common_edges_cost +=
                         vertical_graph->adjacency_matrix[A->nodes[i].node_id]
                                                         [A->nodes[i].layer]
                                                         [A->nodes[i + 1].layer];
-                } else {
+                }
+                else
+                {
                     common_edges_cost +=
                         horizontal_graph
                             ->adjacency_matrix[A->nodes[i].node_id]
@@ -172,12 +203,14 @@ float findCommonEdgeCost(Horizontal_Graph *horizontal_graph,
 
 int calculatePathSimilarity(Horizontal_Graph *horizontal_graph,
                             Vertical_Graph *vertical_graph, Path *A, Path *B,
-                            int num_paths_in_A, float *avg_sim) {
+                            int num_paths_in_A, float *avg_sim)
+{
     float common_edges_cost, total_cost;
     float total_sim = 0;
     int is_similar = 0;
     // Iterate through all paths in A
-    for (int i = 0; i < num_paths_in_A; i++) {
+    for (int i = 0; i < num_paths_in_A; i++)
+    {
         // Calculate length of common edges
         common_edges_cost =
             findCommonEdgeCost(horizontal_graph, vertical_graph, &A[i], B);
@@ -193,7 +226,8 @@ int calculatePathSimilarity(Horizontal_Graph *horizontal_graph,
                A[i].cost, B->cost, common_edges_cost, similarity,
                num_paths_in_A);
         */
-        if (similarity > SIM_THRESHOLD) {
+        if (similarity > SIM_THRESHOLD)
+        {
             is_similar = 1; // Indicates that A has at least 1 path that is
                             // similar to path we want to add
         }
@@ -209,12 +243,14 @@ int calculatePathSimilarity(Horizontal_Graph *horizontal_graph,
 // Similarity function from Singapore paper
 int calculatePathSimilarity2(Horizontal_Graph *horizontal_graph,
                              Vertical_Graph *vertical_graph, Path *A, Path *B,
-                             int num_paths_in_A, float *avg_sim) {
+                             int num_paths_in_A, float *avg_sim)
+{
     float common_edges_cost;
     float total_sim = 0;
     int is_similar = 0;
     // Iterate through all paths in A
-    for (int i = 0; i < num_paths_in_A; i++) {
+    for (int i = 0; i < num_paths_in_A; i++)
+    {
         // Calculate length of common edges
         common_edges_cost =
             findCommonEdgeCost(horizontal_graph, vertical_graph, &A[i], B);
@@ -234,7 +270,8 @@ int calculatePathSimilarity2(Horizontal_Graph *horizontal_graph,
                num_paths_in_A);
         */
 
-        if (similarity > SIM_THRESHOLD) {
+        if (similarity > SIM_THRESHOLD)
+        {
             is_similar = 1;
             // printf("\n\n");
             // return 1; // // Indicates that A has at least 1 path that is
@@ -250,24 +287,32 @@ int calculatePathSimilarity2(Horizontal_Graph *horizontal_graph,
 }
 
 // Compare function for sorting
-int comparePaths(const void *a, const void *b) {
+int comparePaths(const void *a, const void *b)
+{
     const Path *pathA = (const Path *)a;
     const Path *pathB = (const Path *)b;
 
     // Use a tolerance value to compare floating-point numbers
     float tolerance = 0.0001;
-    if (fabs(pathA->cost - pathB->cost) < tolerance) {
+    if (fabs(pathA->cost - pathB->cost) < tolerance)
+    {
         return 0; // Consider them equal within the tolerance
-    } else if (pathA->cost < pathB->cost) {
+    }
+    else if (pathA->cost < pathB->cost)
+    {
         return -1; // pathA comes before pathB
-    } else {
+    }
+    else
+    {
         return 1; // pathB comes before pathA
     }
 }
 
 // Function to create a copy of the original graph
-Horizontal_Graph *copyHorizontalGraph(Horizontal_Graph *original) {
-    if (original == NULL) {
+Horizontal_Graph *copyHorizontalGraph(Horizontal_Graph *original)
+{
+    if (original == NULL)
+    {
         return NULL;
     }
 
@@ -282,13 +327,16 @@ Horizontal_Graph *copyHorizontalGraph(Horizontal_Graph *original) {
 
     // Allocate memory for the adjacency matrix
     copy->adjacency_matrix = (float ***)malloc(nodes * sizeof(float **));
-    for (int i = 0; i < nodes; i++) {
+    for (int i = 0; i < nodes; i++)
+    {
         copy->adjacency_matrix[i] = (float **)malloc(nodes * sizeof(float *));
-        for (int j = 0; j < nodes; j++) {
+        for (int j = 0; j < nodes; j++)
+        {
             copy->adjacency_matrix[i][j] =
                 (float *)malloc(LAYER_COUNT * sizeof(float));
             // Copy the values from the original graph
-            for (int k = 0; k < LAYER_COUNT; k++) {
+            for (int k = 0; k < LAYER_COUNT; k++)
+            {
                 copy->adjacency_matrix[i][j][k] =
                     original->adjacency_matrix[i][j][k];
             }
@@ -298,8 +346,10 @@ Horizontal_Graph *copyHorizontalGraph(Horizontal_Graph *original) {
     return copy;
 }
 
-Vertical_Graph *copyVerticalGraph(Vertical_Graph *original) {
-    if (original == NULL) {
+Vertical_Graph *copyVerticalGraph(Vertical_Graph *original)
+{
+    if (original == NULL)
+    {
         return NULL;
     }
 
@@ -313,14 +363,17 @@ Vertical_Graph *copyVerticalGraph(Vertical_Graph *original) {
 
     // Allocate memory for the adjacency matrix
     copy->adjacency_matrix = (float ***)malloc(nodes * sizeof(float **));
-    for (int i = 0; i < nodes; i++) {
+    for (int i = 0; i < nodes; i++)
+    {
         copy->adjacency_matrix[i] =
             (float **)malloc(LAYER_COUNT * sizeof(float *));
-        for (int j = 0; j < LAYER_COUNT; j++) {
+        for (int j = 0; j < LAYER_COUNT; j++)
+        {
             copy->adjacency_matrix[i][j] =
                 (float *)malloc(LAYER_COUNT * sizeof(float));
             // Copy the values from the original graph
-            for (int k = 0; k < LAYER_COUNT; k++) {
+            for (int k = 0; k < LAYER_COUNT; k++)
+            {
                 copy->adjacency_matrix[i][j][k] =
                     original->adjacency_matrix[i][j][k];
             }
@@ -331,8 +384,10 @@ Vertical_Graph *copyVerticalGraph(Vertical_Graph *original) {
 }
 
 void restoreHorizontalGraph(Horizontal_Graph *original,
-                            Horizontal_Graph *copy) {
-    if (original == NULL || copy == NULL) {
+                            Horizontal_Graph *copy)
+{
+    if (original == NULL || copy == NULL)
+    {
         return;
     }
 
@@ -341,16 +396,20 @@ void restoreHorizontalGraph(Horizontal_Graph *original,
     original->edges = copy->edges;
 
     // Copy the adjacency matrix data
-    for (int i = 0; i < original->nodes; i++) {
-        for (int j = 0; j < original->nodes; j++) {
+    for (int i = 0; i < original->nodes; i++)
+    {
+        for (int j = 0; j < original->nodes; j++)
+        {
             memcpy(original->adjacency_matrix[i][j],
                    copy->adjacency_matrix[i][j], LAYER_COUNT * sizeof(float));
         }
     }
 }
 
-void restoreVerticalGraph(Vertical_Graph *original, Vertical_Graph *copy) {
-    if (original == NULL || copy == NULL) {
+void restoreVerticalGraph(Vertical_Graph *original, Vertical_Graph *copy)
+{
+    if (original == NULL || copy == NULL)
+    {
         return;
     }
 
@@ -359,8 +418,10 @@ void restoreVerticalGraph(Vertical_Graph *original, Vertical_Graph *copy) {
     original->edges = copy->edges;
 
     // Copy the adjacency matrix data
-    for (int i = 0; i < original->nodes; i++) {
-        for (int j = 0; j < LAYER_COUNT; j++) {
+    for (int i = 0; i < original->nodes; i++)
+    {
+        for (int j = 0; j < LAYER_COUNT; j++)
+        {
             memcpy(original->adjacency_matrix[i][j],
                    copy->adjacency_matrix[i][j], LAYER_COUNT * sizeof(float));
         }
@@ -369,26 +430,32 @@ void restoreVerticalGraph(Vertical_Graph *original, Vertical_Graph *copy) {
 
 // Add horizontal edge with weight to the graph
 void addHorizontalEdge(Horizontal_Graph *horizontal_graph, int from, int to,
-                       int layer, float weight) {
+                       int layer, float weight)
+{
     horizontal_graph->adjacency_matrix[from][to][layer] = weight;
     // horizontal_graph->adjacency_matrix[to][from][layer] = weight;
 }
 
 // Add vertical edge with weight to the graph
 void addVerticalEdge(Vertical_Graph *vertical_graph, int node, int start_layer,
-                     int end_layer, float weight) {
+                     int end_layer, float weight)
+{
     vertical_graph->adjacency_matrix[node][start_layer][end_layer] = weight;
 }
 
 void removeEdge(Horizontal_Graph *horizontal_graph,
-                Vertical_Graph *vertical_graph, Node from, Node to) {
+                Vertical_Graph *vertical_graph, Node from, Node to)
+{
     // Check if edge is vertical, if yes remove edge from vertical_graph
-    if (from.layer != to.layer) {
+    if (from.layer != to.layer)
+    {
         vertical_graph->adjacency_matrix[from.node_id][from.layer][to.layer] =
             0;
         vertical_graph->adjacency_matrix[from.node_id][to.layer][from.layer] =
             0;
-    } else {
+    }
+    else
+    {
         horizontal_graph
             ->adjacency_matrix[from.node_id][to.node_id][from.layer] = 0;
         horizontal_graph
@@ -397,15 +464,18 @@ void removeEdge(Horizontal_Graph *horizontal_graph,
 }
 
 void removeNode(Horizontal_Graph *horizontal_graph,
-                Vertical_Graph *vertical_graph, Node node) {
+                Vertical_Graph *vertical_graph, Node node)
+{
     // Remove edges from horizontal_graph
-    for (int j = 0; j < horizontal_graph->nodes; j++) {
+    for (int j = 0; j < horizontal_graph->nodes; j++)
+    {
         horizontal_graph->adjacency_matrix[node.node_id][j][node.layer] = 0;
         horizontal_graph->adjacency_matrix[j][node.node_id][node.layer] = 0;
     }
 
     // Remove edges from vertical graph
-    if (node.layer != 0) {
+    if (node.layer != 0)
+    {
         vertical_graph
             ->adjacency_matrix[node.node_id][node.layer][node.layer - 1] =
             0; // Remove edge with below node
@@ -413,7 +483,8 @@ void removeNode(Horizontal_Graph *horizontal_graph,
             ->adjacency_matrix[node.node_id][node.layer - 1][node.layer] = 0;
     }
 
-    if (node.layer != LAYER_COUNT - 1) {
+    if (node.layer != LAYER_COUNT - 1)
+    {
         vertical_graph
             ->adjacency_matrix[node.node_id][node.layer][node.layer + 1] =
             0; // Remove edge with above node
@@ -423,13 +494,17 @@ void removeNode(Horizontal_Graph *horizontal_graph,
 }
 
 // Free memory allocated for the graph
-void freeHorizontalGraph(Horizontal_Graph *horizontal_graph) {
-    if (horizontal_graph == NULL) {
+void freeHorizontalGraph(Horizontal_Graph *horizontal_graph)
+{
+    if (horizontal_graph == NULL)
+    {
         return; // No memory allocated, nothing to free
     }
 
-    for (int i = 0; i < horizontal_graph->nodes; i++) {
-        for (int j = 0; j < horizontal_graph->nodes; j++) {
+    for (int i = 0; i < horizontal_graph->nodes; i++)
+    {
+        for (int j = 0; j < horizontal_graph->nodes; j++)
+        {
             free(horizontal_graph->adjacency_matrix[i][j]);
         }
         free(horizontal_graph->adjacency_matrix[i]);
@@ -440,14 +515,18 @@ void freeHorizontalGraph(Horizontal_Graph *horizontal_graph) {
     free(horizontal_graph);
 }
 
-void freeVerticalGraph(Vertical_Graph *vertical_graph) {
-    if (vertical_graph == NULL) {
+void freeVerticalGraph(Vertical_Graph *vertical_graph)
+{
+    if (vertical_graph == NULL)
+    {
         return; // No memory allocated, nothing to free
     }
 
     // Free the memory for the adjacency matrix
-    for (int i = 0; i < vertical_graph->nodes; i++) {
-        for (int j = 0; j < LAYER_COUNT; j++) {
+    for (int i = 0; i < vertical_graph->nodes; i++)
+    {
+        for (int j = 0; j < LAYER_COUNT; j++)
+        {
             free(vertical_graph->adjacency_matrix[i][j]);
         }
         free(vertical_graph->adjacency_matrix[i]);
@@ -459,10 +538,12 @@ void freeVerticalGraph(Vertical_Graph *vertical_graph) {
 }
 
 float calculatePathCost(Horizontal_Graph *horizontal_graph,
-                        Vertical_Graph *vertical_graph, Path path) {
+                        Vertical_Graph *vertical_graph, Path path)
+{
     float distance = 0;
 
-    for (int i = 0; i < path.num_nodes - 1; i++) {
+    for (int i = 0; i < path.num_nodes - 1; i++)
+    {
         int from = path.nodes[i].node_id;
         int to = path.nodes[i + 1].node_id;
 
@@ -470,10 +551,13 @@ float calculatePathCost(Horizontal_Graph *horizontal_graph,
         int end_layer = path.nodes[i + 1].layer;
 
         // Check if it is vertical edge, if yes use vertical_graph
-        if (start_layer != end_layer) {
+        if (start_layer != end_layer)
+        {
             distance +=
                 vertical_graph->adjacency_matrix[from][start_layer][end_layer];
-        } else { // use horizontal graph
+        }
+        else
+        { // use horizontal graph
             distance +=
                 horizontal_graph
                     ->adjacency_matrix[from][to]
@@ -485,19 +569,24 @@ float calculatePathCost(Horizontal_Graph *horizontal_graph,
     return distance;
 }
 
-void printPath(Path *path, FILE *fp) {
+void printPath(Path *path, FILE *fp)
+{
     // Iterate through all nodes of path
-    for (int i = 0; i < path->num_nodes; i++) {
+    for (int i = 0; i < path->num_nodes; i++)
+    {
         fprintf(fp, "%d %d ", path->nodes[i].node_id, path->nodes[i].layer);
     }
     fprintf(fp, "\n");
 }
 
 float calculateMean(float od_pairs_cost[], int num_od_pairs,
-                    int num_paths_not_found) {
+                    int num_paths_not_found)
+{
     float sum = 0;
-    for (int i = 0; i < num_od_pairs; i++) {
-        if (od_pairs_cost[i] == 0) {
+    for (int i = 0; i < num_od_pairs; i++)
+    {
+        if (od_pairs_cost[i] == 0)
+        {
             continue;
         }
         sum += od_pairs_cost[i];
@@ -507,10 +596,13 @@ float calculateMean(float od_pairs_cost[], int num_od_pairs,
 }
 
 float calculateSD(float od_pairs_cost[], float mean, int num_od_pairs,
-                  int num_paths_not_found) {
+                  int num_paths_not_found)
+{
     float values = 0;
-    for (int i = 0; i < num_od_pairs; i++) {
-        if (od_pairs_cost[i] == 0) {
+    for (int i = 0; i < num_od_pairs; i++)
+    {
+        if (od_pairs_cost[i] == 0)
+        {
             continue;
         }
         values += pow(od_pairs_cost[i] - mean, 2);
@@ -525,10 +617,12 @@ float calculateSD(float od_pairs_cost[], float mean, int num_od_pairs,
 }
 
 // Total cost of paths
-float totalKSPCost(Path *paths, int K) {
+float totalKSPCost(Path *paths, int K)
+{
     float sum = 0;
     // Calculate sum of all path costs
-    for (int i = 0; i < K; i++) {
+    for (int i = 0; i < K; i++)
+    {
         sum += paths[i].cost;
     }
 
@@ -536,9 +630,11 @@ float totalKSPCost(Path *paths, int K) {
 }
 
 // Total edge count of a path list
-int calculateTotalEdges(Path *paths, int K) {
+int calculateTotalEdges(Path *paths, int K)
+{
     int num_total_edges = 0;
-    for (int i = 0; i < K; i++) {
+    for (int i = 0; i < K; i++)
+    {
         num_total_edges +=
             paths[i].num_nodes -
             1; // Edge count is 1 less than number of nodes of a path
@@ -548,10 +644,13 @@ int calculateTotalEdges(Path *paths, int K) {
 }
 
 // Common edges count of a path list
-int calculateCommonEdges(Path *paths, int num_edges) {
+int calculateCommonEdges(Path *paths, int num_edges)
+{
     int num_common_edges = 0;
-    for (int i = 0; i < num_edges; i++) {
-        if (edge_frequencies_local[i] > 1) {
+    for (int i = 0; i < num_edges; i++)
+    {
+        if (edge_frequencies_local[i] > 1)
+        {
             num_common_edges += edge_frequencies_local[i];
         }
     }
@@ -560,24 +659,29 @@ int calculateCommonEdges(Path *paths, int num_edges) {
 }
 
 // Metric 2 cost function
-float calculateMetric2Cost(Path *paths, int K, int num_edges) {
+float calculateMetric2Cost(Path *paths, int K, int num_edges)
+{
     int num_total_edges = calculateTotalEdges(paths, K);
     int num_common_edges = calculateCommonEdges(paths, num_edges);
 
     return (float)num_common_edges / (float)num_total_edges;
 }
 
-void pathsToFile(Path *paths, int K) {
+void pathsToFile(Path *paths, int K)
+{
     FILE *output_file = fopen("./shortest_paths.txt", "w");
-    if (output_file == NULL) {
+    if (output_file == NULL)
+    {
         perror("Error opening file");
         return;
     }
 
     // Iterate through all paths in k-shortest paths list
-    for (int i = 0; i < K; i++) {
+    for (int i = 0; i < K; i++)
+    {
         // Iterate through all nodes of current path
-        for (int j = 0; j < paths[i].num_nodes; j++) {
+        for (int j = 0; j < paths[i].num_nodes; j++)
+        {
             fprintf(output_file, "%d %d ", paths[i].nodes[j].node_id,
                     paths[i].nodes[j].layer);
         }
@@ -588,7 +692,8 @@ void pathsToFile(Path *paths, int K) {
 }
 
 // Hash function for the edge
-unsigned int hashEdge(Edge edge) {
+unsigned int hashEdge(Edge edge)
+{
     unsigned int hash = 17;
     hash = hash * 31 + edge.start_node_id;
     hash = hash * 37 + edge.start_layer;
@@ -600,21 +705,26 @@ unsigned int hashEdge(Edge edge) {
 
 // Function to insert into the edge table
 void insertEdge(int start_node_id, int end_node_id, int start_layer,
-                int end_layer, int edge_id) {
+                int end_layer, int edge_id)
+{
     Edge edge = {start_node_id, end_node_id, start_layer, end_layer};
     unsigned int index = hashEdge(edge) % TABLE_SIZE;
 
     // Check if entry exists at index
-    if (edgeTable[index] == NULL) {
+    if (edgeTable[index] == NULL)
+    {
         // If entry does not exist, create new entry
         edgeTable[index] = (HashEntry *)malloc(sizeof(HashEntry));
         edgeTable[index]->key = edge;
         edgeTable[index]->value = edge_id;
         edgeTable[index]->next = NULL;
-    } else {
+    }
+    else
+    {
         // If entry exists, handle collision by separate chaining
         HashEntry *current = edgeTable[index];
-        while (current->next != NULL) {
+        while (current->next != NULL)
+        {
             current = current->next;
         }
         current->next = (HashEntry *)malloc(sizeof(HashEntry));
@@ -626,17 +736,20 @@ void insertEdge(int start_node_id, int end_node_id, int start_layer,
 }
 
 // Function to retrieve edge_id from the edge table given two nodes
-int getEdgeId(int node_id1, int node_id2, int layer_1, int layer_2) {
+int getEdgeId(int node_id1, int node_id2, int layer_1, int layer_2)
+{
     Edge edge = {node_id1, node_id2, layer_1, layer_2};
     unsigned int index = hashEdge(edge) % TABLE_SIZE;
 
     // Check if entry exists at index
     HashEntry *current = edgeTable[index];
-    while (current != NULL) {
+    while (current != NULL)
+    {
         if (current->key.start_node_id == node_id1 &&
             current->key.start_layer == layer_1 &&
             current->key.end_node_id == node_id2 &&
-            current->key.end_layer == layer_2) {
+            current->key.end_layer == layer_2)
+        {
             // If the edge is found, return the edge_id
             return current->value;
         }
@@ -647,17 +760,21 @@ int getEdgeId(int node_id1, int node_id2, int layer_1, int layer_2) {
     return -1;
 }
 
-void updateEdgeFrequencies(Path *paths, int K) {
+void updateEdgeFrequencies(Path *paths, int K)
+{
     // Edge frequency, pathler burada bir dosyaya edge_id ile de yazdırılabilir
-    for (int i = 0; i < K; i++) {
-        for (int j = 0; j < paths[i].num_nodes - 1; j++) {
+    for (int i = 0; i < K; i++)
+    {
+        for (int j = 0; j < paths[i].num_nodes - 1; j++)
+        {
             Node node_1 = paths[i].nodes[j];
             Node node_2 = paths[i].nodes[j + 1];
 
             int edge_id = getEdgeId(node_1.node_id, node_2.node_id,
                                     node_1.layer, node_2.layer);
 
-            if (edge_id == -1) {
+            if (edge_id == -1)
+            {
                 printf("Edge not found in hash table!\n");
                 exit(EXIT_FAILURE);
             }
@@ -670,15 +787,19 @@ void updateEdgeFrequencies(Path *paths, int K) {
     }
 }
 
-void edgeFrequenciesToFile(int num_edges) {
+void edgeFrequenciesToFile(int num_edges)
+{
     FILE *output_file = fopen("./edge_frequencies.txt", "w");
-    if (output_file == NULL) {
+    if (output_file == NULL)
+    {
         perror("Error opening file");
         return;
     }
 
-    for (int i = 0; i < num_edges; i++) {
-        if (edge_frequencies[i] == 0) {
+    for (int i = 0; i < num_edges; i++)
+    {
+        if (edge_frequencies[i] == 0)
+        {
             continue;
         }
         int freq = edge_frequencies[i];
@@ -692,16 +813,19 @@ void edgeFrequenciesToFile(int num_edges) {
 int checkEdgeFrequencies(Path *path, Horizontal_Graph *copy_horizontal_graph,
                          Vertical_Graph *copy_vertical_graph,
                          Horizontal_Graph *horizontal_graph,
-                         Vertical_Graph *vertical_graph) {
+                         Vertical_Graph *vertical_graph)
+{
     int num_removed_edges = 0;
     // Check the path
-    for (int j = 0; j < path->num_nodes - 1; j++) {
+    for (int j = 0; j < path->num_nodes - 1; j++)
+    {
         Node node_1 = path->nodes[j];
         Node node_2 = path->nodes[j + 1];
 
         int edge_id = getEdgeId(node_1.node_id, node_2.node_id, node_1.layer,
                                 node_2.layer);
-        if (edge_frequencies[edge_id - 1] >= EDGE_LIMIT) {
+        if (edge_frequencies[edge_id - 1] >= EDGE_LIMIT)
+        {
             // Remove edge from graph permanently
             removeEdge(copy_horizontal_graph, copy_vertical_graph, node_1,
                        node_2);
@@ -712,16 +836,19 @@ int checkEdgeFrequencies(Path *path, Horizontal_Graph *copy_horizontal_graph,
     return num_removed_edges;
 }
 
-int checkEdgeLimit(Path *path) {
+int checkEdgeLimit(Path *path)
+{
     int is_edge_limit = 0;
     // Check the path
-    for (int j = 0; j < path->num_nodes - 1; j++) {
+    for (int j = 0; j < path->num_nodes - 1; j++)
+    {
         Node node_1 = path->nodes[j];
         Node node_2 = path->nodes[j + 1];
 
         int edge_id = getEdgeId(node_1.node_id, node_2.node_id, node_1.layer,
                                 node_2.layer);
-        if (edge_frequencies[edge_id - 1] >= EDGE_LIMIT) {
+        if (edge_frequencies[edge_id - 1] >= EDGE_LIMIT)
+        {
             is_edge_limit = 1;
             break;
         }
@@ -731,13 +858,17 @@ int checkEdgeLimit(Path *path) {
 
 // Check if path exceeds RMAX
 int checkRangeExceed(Horizontal_Graph *horizontal_graph,
-                     Vertical_Graph *vertical_graph, Path *path) {
+                     Vertical_Graph *vertical_graph, Path *path)
+{
     int is_exceed_range;
     float distance = calculatePathCost(horizontal_graph, vertical_graph, *path);
 
-    if (R_MAX < distance) {
+    if (R_MAX < distance)
+    {
         is_exceed_range = 1;
-    } else {
+    }
+    else
+    {
         is_exceed_range = 0;
     }
 
@@ -746,12 +877,14 @@ int checkRangeExceed(Horizontal_Graph *horizontal_graph,
 
 // Check if fligt time exceeds TMAX
 int checkEnduranceExceed(Horizontal_Graph *horizontal_graph,
-                         Vertical_Graph *vertical_graph, Path *path) {
+                         Vertical_Graph *vertical_graph, Path *path)
+{
     int is_exceed_endurance = 0;
 
     float edge_distance;
     float edge_endurance = 0;
-    for (int i = 0; i < path->num_nodes - 1; i++) {
+    for (int i = 0; i < path->num_nodes - 1; i++)
+    {
         edge_distance = 0;
 
         int from = path->nodes[i].node_id;
@@ -761,11 +894,14 @@ int checkEnduranceExceed(Horizontal_Graph *horizontal_graph,
         int end_layer = path->nodes[i + 1].layer;
 
         // Check if it is vertical edge, if yes use vertical_graph
-        if (start_layer != end_layer) {
+        if (start_layer != end_layer)
+        {
             edge_distance =
                 vertical_graph->adjacency_matrix[from][start_layer][end_layer];
             edge_endurance += edge_distance / VERTICAL_SPEED;
-        } else { // use horizontal graph
+        }
+        else
+        { // use horizontal graph
             edge_distance =
                 horizontal_graph
                     ->adjacency_matrix[from][to]
@@ -774,7 +910,8 @@ int checkEnduranceExceed(Horizontal_Graph *horizontal_graph,
             edge_endurance += edge_distance / HORIZONTAL_SPEED;
         }
     }
-    if (T_MAX < edge_endurance) {
+    if (T_MAX < edge_endurance)
+    {
         // Flight time exceeds endurance
         is_exceed_endurance = 1;
     }
@@ -782,9 +919,11 @@ int checkEnduranceExceed(Horizontal_Graph *horizontal_graph,
     return is_exceed_endurance;
 }
 
-void freePaths(Path *paths, int K) {
+void freePaths(Path *paths, int K)
+{
     // Free paths and nodes in them
-    for (int i = 0; i < K; i++) {
+    for (int i = 0; i < K; i++)
+    {
         free(paths[i].nodes);
     }
     free(paths);
@@ -792,7 +931,8 @@ void freePaths(Path *paths, int K) {
 
 // Dijkstra algorithm to find the shortest path from source to destination
 Path dijkstra(Horizontal_Graph *horizontal_graph,
-              Vertical_Graph *vertical_graph, Node source, Node destination) {
+              Vertical_Graph *vertical_graph, Node source, Node destination)
+{
     int num_nodes = horizontal_graph->nodes;
     int num_layers = LAYER_COUNT;
 
@@ -801,11 +941,13 @@ Path dijkstra(Horizontal_Graph *horizontal_graph,
     int **visited = (int **)malloc(num_nodes * sizeof(int *));
 
     // Initialize distance, previous, and visited arrays
-    for (int i = 0; i < num_nodes; i++) {
+    for (int i = 0; i < num_nodes; i++)
+    {
         distance[i] = (float *)malloc(num_layers * sizeof(float));
         prev[i] = (Node *)malloc(num_layers * sizeof(Node));
         visited[i] = (int *)calloc(num_layers, sizeof(int)); // Initialize to 0
-        for (int j = 0; j < num_layers; j++) {
+        for (int j = 0; j < num_layers; j++)
+        {
             distance[i][j] = FLT_MAX;
             prev[i][j].node_id = -1;
             prev[i][j].layer = -1;
@@ -816,14 +958,18 @@ Path dijkstra(Horizontal_Graph *horizontal_graph,
     distance[source.node_id][source.layer] = 0;
 
     // Dijkstra's algorithm
-    for (int count = 0; count < num_nodes * num_layers - 1; count++) {
+    for (int count = 0; count < num_nodes * num_layers - 1; count++)
+    {
         // Find the vertex with the minimum distance
         float min_distance = FLT_MAX;
         int min_node = -1;
         int min_layer = -1;
-        for (int i = 0; i < num_nodes; i++) {
-            for (int j = 0; j < num_layers; j++) {
-                if (!visited[i][j] && distance[i][j] <= min_distance) {
+        for (int i = 0; i < num_nodes; i++)
+        {
+            for (int j = 0; j < num_layers; j++)
+            {
+                if (!visited[i][j] && distance[i][j] <= min_distance)
+                {
                     min_distance = distance[i][j];
                     min_node = i;
                     min_layer = j;
@@ -836,7 +982,8 @@ Path dijkstra(Horizontal_Graph *horizontal_graph,
 
         // Update distance values of adjacent vertices of selected vertex
         // (horizontal)
-        for (int i = 0; i < num_nodes; i++) {
+        for (int i = 0; i < num_nodes; i++)
+        {
             if (!visited[i][min_layer] &&
                 horizontal_graph->adjacency_matrix[min_node][i][min_layer] >
                     0 &&
@@ -844,7 +991,8 @@ Path dijkstra(Horizontal_Graph *horizontal_graph,
                 distance[min_node][min_layer] +
                         horizontal_graph
                             ->adjacency_matrix[min_node][i][min_layer] <
-                    distance[i][min_layer]) {
+                    distance[i][min_layer])
+            {
                 distance[i][min_layer] =
                     distance[min_node][min_layer] +
                     horizontal_graph->adjacency_matrix[min_node][i][min_layer];
@@ -855,24 +1003,28 @@ Path dijkstra(Horizontal_Graph *horizontal_graph,
 
         // Update distance values of adjacent vertices of selected vertex
         // (vertical)
-        if (min_layer == 0) { // Check same node just in upper layer if layer is
-                              // 0 (check layer 1)
+        if (min_layer == 0)
+        { // Check same node just in upper layer if layer is
+          // 0 (check layer 1)
             if (!visited[min_node][1] &&
                 vertical_graph->adjacency_matrix[min_node][0][1] > 0 &&
                 !(fabs(FLT_MAX - distance[min_node][min_layer]) < 0.0001) &&
                 distance[min_node][min_layer] +
                         vertical_graph->adjacency_matrix[min_node][0][1] <
-                    distance[min_node][1]) {
+                    distance[min_node][1])
+            {
                 distance[min_node][1] =
                     distance[min_node][min_layer] +
                     vertical_graph->adjacency_matrix[min_node][0][1];
                 prev[min_node][1].node_id = min_node;
                 prev[min_node][1].layer = min_layer;
             }
-        } else if (min_layer ==
-                   LAYER_COUNT -
-                       1) { // Check same node just in lower layer ([LAYER_COUNT
-                            // - 2] since [LAYER_COUNT - 1] is top)
+        }
+        else if (min_layer ==
+                 LAYER_COUNT -
+                     1)
+        { // Check same node just in lower layer ([LAYER_COUNT
+          // - 2] since [LAYER_COUNT - 1] is top)
             if (!visited[min_node][LAYER_COUNT - 2] &&
                 vertical_graph->adjacency_matrix[min_node][LAYER_COUNT - 1]
                                                 [LAYER_COUNT - 2] > 0 &&
@@ -881,7 +1033,8 @@ Path dijkstra(Horizontal_Graph *horizontal_graph,
                         vertical_graph
                             ->adjacency_matrix[min_node][LAYER_COUNT - 1]
                                               [LAYER_COUNT - 2] <
-                    distance[min_node][LAYER_COUNT - 2]) {
+                    distance[min_node][LAYER_COUNT - 2])
+            {
                 distance[min_node][LAYER_COUNT - 2] =
                     distance[min_node][min_layer] +
                     vertical_graph->adjacency_matrix[min_node][LAYER_COUNT - 1]
@@ -889,7 +1042,9 @@ Path dijkstra(Horizontal_Graph *horizontal_graph,
                 prev[min_node][LAYER_COUNT - 2].node_id = min_node;
                 prev[min_node][LAYER_COUNT - 2].layer = min_layer;
             }
-        } else { // Check same node in upper and lower layers
+        }
+        else
+        { // Check same node in upper and lower layers
             // upper
             if (!visited[min_node][min_layer + 1] &&
                 vertical_graph->adjacency_matrix[min_node][min_layer]
@@ -898,7 +1053,8 @@ Path dijkstra(Horizontal_Graph *horizontal_graph,
                 distance[min_node][min_layer] +
                         vertical_graph->adjacency_matrix[min_node][min_layer]
                                                         [min_layer + 1] <
-                    distance[min_node][min_layer + 1]) {
+                    distance[min_node][min_layer + 1])
+            {
                 distance[min_node][min_layer + 1] =
                     distance[min_node][min_layer] +
                     vertical_graph
@@ -914,7 +1070,8 @@ Path dijkstra(Horizontal_Graph *horizontal_graph,
                 distance[min_node][min_layer] +
                         vertical_graph->adjacency_matrix[min_node][min_layer]
                                                         [min_layer - 1] <
-                    distance[min_node][min_layer - 1]) {
+                    distance[min_node][min_layer - 1])
+            {
                 distance[min_node][min_layer - 1] =
                     distance[min_node][min_layer] +
                     vertical_graph
@@ -933,7 +1090,8 @@ Path dijkstra(Horizontal_Graph *horizontal_graph,
 
     int num_vertices = 0;
     while (prev[current_node][current_layer].node_id != -1 &&
-           prev[current_node][current_layer].layer != -1) {
+           prev[current_node][current_layer].layer != -1)
+    {
         num_vertices++;
         prev_node = current_node;
         prev_layer = current_layer;
@@ -947,7 +1105,8 @@ Path dijkstra(Horizontal_Graph *horizontal_graph,
     current_node = destination.node_id;
     current_layer = destination.layer;
 
-    for (int i = num_vertices - 1; i >= 0; i--) {
+    for (int i = num_vertices - 1; i >= 0; i--)
+    {
         path_nodes[i].node_id = current_node;
         path_nodes[i].layer = current_layer;
         prev_node = current_node;
@@ -962,7 +1121,8 @@ Path dijkstra(Horizontal_Graph *horizontal_graph,
     shortest_path.cost = path_cost;
 
     // Free allocated memory
-    for (int i = 0; i < num_nodes; i++) {
+    for (int i = 0; i < num_nodes; i++)
+    {
         free(distance[i]);
         free(prev[i]);
         free(visited[i]);
@@ -982,7 +1142,8 @@ Path *yenKShortestPaths(int (*calculatePathSimilarity)(Horizontal_Graph *,
                         Vertical_Graph *vertical_graph,
                         Horizontal_Graph *horizontal_graph_length,
                         Vertical_Graph *vertical_graph_length, Node source,
-                        Node destination, int K, int *num_paths_in_A) {
+                        Node destination, int K, int *num_paths_in_A)
+{
     // Original matrices (will be used to restore the graph later)
     Horizontal_Graph *copy_horizontal_graph =
         copyHorizontalGraph(horizontal_graph);
@@ -1000,7 +1161,8 @@ Path *yenKShortestPaths(int (*calculatePathSimilarity)(Horizontal_Graph *,
     // Print shortest path to a file
     printPath(&A[0], output_file);
 
-    if (A[0].num_nodes <= 1) {
+    if (A[0].num_nodes <= 1)
+    {
         printf("Shortest path (A[0]) has 1 or less nodes.\n");
         // printf("Source: (%d %d), Destination: (%d %d)\n", source.node_id,
         // source.layer, destination.node_id, destination.layer);
@@ -1017,10 +1179,12 @@ Path *yenKShortestPaths(int (*calculatePathSimilarity)(Horizontal_Graph *,
     int num_paths_in_B = 0;
 
     int k;
-    for (k = 1; k < K;) {
+    for (k = 1; k < K;)
+    {
         // The spur node ranges from the first node to the next to last node in
         // the previous k-shortest path
-        for (int i = 0; i < A[k - 1].num_nodes - 1; i++) {
+        for (int i = 0; i < A[k - 1].num_nodes - 1; i++)
+        {
             // Spur node is retrieved from the previous k-shortest path, k − 1
             Node spurNode = A[k - 1].nodes[i];
 
@@ -1032,7 +1196,8 @@ Path *yenKShortestPaths(int (*calculatePathSimilarity)(Horizontal_Graph *,
             Path rootPath;
             rootPath.num_nodes = i + 1;
             rootPath.nodes = (Node *)malloc(rootPath.num_nodes * sizeof(Node));
-            for (int j = 0; j < rootPath.num_nodes; j++) {
+            for (int j = 0; j < rootPath.num_nodes; j++)
+            {
                 rootPath.nodes[j] = A[k - 1].nodes[j];
             }
 
@@ -1042,18 +1207,23 @@ Path *yenKShortestPaths(int (*calculatePathSimilarity)(Horizontal_Graph *,
 
             // Remove the links that are part of the previous shortest paths
             // which share the same root path
-            for (int j = 0; j < k; j++) {
+            for (int j = 0; j < k; j++)
+            {
                 if (A[j].num_nodes >= rootPath.num_nodes &&
                     (memcmp(A[j].nodes, rootPath.nodes,
-                            rootPath.num_nodes * sizeof(Node)) == 0)) {
+                            rootPath.num_nodes * sizeof(Node)) == 0))
+                {
                     removeEdge(horizontal_graph, vertical_graph, A[j].nodes[i],
                                A[j].nodes[i + 1]);
                     // Print removed edge(just node)
-                    if (j == k - 1) {
+                    if (j == k - 1)
+                    {
                         fprintf(output_file, "%d %d,",
                                 A[j].nodes[i + 1].node_id,
                                 A[j].nodes[i + 1].layer);
-                    } else {
+                    }
+                    else
+                    {
                         fprintf(output_file, "%d %d ",
                                 A[j].nodes[i + 1].node_id,
                                 A[j].nodes[i + 1].layer);
@@ -1062,7 +1232,8 @@ Path *yenKShortestPaths(int (*calculatePathSimilarity)(Horizontal_Graph *,
             }
 
             // Remove nodes in the root path except the spur node
-            for (int i = 0; i < rootPath.num_nodes - 1; i++) {
+            for (int i = 0; i < rootPath.num_nodes - 1; i++)
+            {
                 removeNode(horizontal_graph, vertical_graph, rootPath.nodes[i]);
             }
 
@@ -1071,7 +1242,8 @@ Path *yenKShortestPaths(int (*calculatePathSimilarity)(Horizontal_Graph *,
                                      destination);
 
             // Checking if any spur path is found
-            if (spurPath.num_nodes <= 1) {
+            if (spurPath.num_nodes <= 1)
+            {
                 // Print '-' to indicate no new potential path is found
                 fprintf(output_file, "-\n");
                 // restore and continue
@@ -1089,12 +1261,14 @@ Path *yenKShortestPaths(int (*calculatePathSimilarity)(Horizontal_Graph *,
             totalPath.cost = rootPath.cost + spurPath.cost;
 
             // Entire path is made up of the root path and spur path
-            for (int j = 0; j < rootPath.num_nodes; j++) {
+            for (int j = 0; j < rootPath.num_nodes; j++)
+            {
                 totalPath.nodes[j] = rootPath.nodes[j];
             }
             for (int j = 1; j < spurPath.num_nodes;
-                 j++) { // j=1 because spur node in both paths(root path and
-                        // spur path).
+                 j++)
+            { // j=1 because spur node in both paths(root path and
+              // spur path).
                 totalPath.nodes[j + rootPath.num_nodes - 1] = spurPath.nodes[j];
             }
 
@@ -1103,16 +1277,20 @@ Path *yenKShortestPaths(int (*calculatePathSimilarity)(Horizontal_Graph *,
 
             // Add the potential k-shortest path to the heap if not in B.
             int path_exists = 0;
-            for (int i = 0; i < num_paths_in_B; i++) {
-                if (B[i].num_nodes == totalPath.num_nodes) {
+            for (int i = 0; i < num_paths_in_B; i++)
+            {
+                if (B[i].num_nodes == totalPath.num_nodes)
+                {
                     if (memcmp(B[i].nodes, totalPath.nodes,
-                               totalPath.num_nodes * sizeof(Node)) == 0) {
+                               totalPath.num_nodes * sizeof(Node)) == 0)
+                    {
                         path_exists = 1;
                         break;
                     }
                 }
             }
-            if (!path_exists) {
+            if (!path_exists)
+            {
                 B[num_paths_in_B].nodes = totalPath.nodes;
                 B[num_paths_in_B].cost = totalPath.cost;
                 B[num_paths_in_B].num_nodes = totalPath.num_nodes;
@@ -1127,7 +1305,8 @@ Path *yenKShortestPaths(int (*calculatePathSimilarity)(Horizontal_Graph *,
             free(spurPath.nodes);
         }
         // if B is empty
-        if (num_paths_in_B == 0) {
+        if (num_paths_in_B == 0)
+        {
             // This handles the case of there being no spur paths, or no spur
             // paths left. This could happen if the spur paths have already been
             // exhausted (added to A), or there are no spur paths at all - such
@@ -1143,15 +1322,18 @@ Path *yenKShortestPaths(int (*calculatePathSimilarity)(Horizontal_Graph *,
             horizontal_graph_length, vertical_graph_length, &B[0]);
 
         // Check lowest cost path if it exceeds TMAX
-        while (is_exceed_endurance) {
+        while (is_exceed_endurance)
+        {
             deleted_paths++;
             free(B[0].nodes);
-            for (int i = 1; i < num_paths_in_B; i++) {
+            for (int i = 1; i < num_paths_in_B; i++)
+            {
                 B[i - 1] = B[i];
             }
             num_paths_in_B--;
 
-            if (num_paths_in_B == 0) {
+            if (num_paths_in_B == 0)
+            {
                 break;
             }
 
@@ -1159,7 +1341,8 @@ Path *yenKShortestPaths(int (*calculatePathSimilarity)(Horizontal_Graph *,
                 horizontal_graph_length, vertical_graph_length, &B[0]);
         }
 
-        if (num_paths_in_B == 0) {
+        if (num_paths_in_B == 0)
+        {
             // printf("No more paths in B! %d paths deleted.(Endurance
             // Limit)\n\n",deleted_paths);
             break;
@@ -1169,15 +1352,18 @@ Path *yenKShortestPaths(int (*calculatePathSimilarity)(Horizontal_Graph *,
         int is_exceed_range = checkRangeExceed(horizontal_graph_length,
                                                vertical_graph_length, &B[0]);
         // Check lowest cost path if it exceeds RMAX
-        while (is_exceed_range) {
+        while (is_exceed_range)
+        {
             deleted_paths++;
             free(B[0].nodes);
-            for (int i = 1; i < num_paths_in_B; i++) {
+            for (int i = 1; i < num_paths_in_B; i++)
+            {
                 B[i - 1] = B[i];
             }
             num_paths_in_B--;
 
-            if (num_paths_in_B == 0) {
+            if (num_paths_in_B == 0)
+            {
                 break;
             }
 
@@ -1185,7 +1371,8 @@ Path *yenKShortestPaths(int (*calculatePathSimilarity)(Horizontal_Graph *,
                                                vertical_graph_length, &B[0]);
         }
 
-        if (num_paths_in_B == 0) {
+        if (num_paths_in_B == 0)
+        {
             printf("No more paths in B! %d paths deleted.(RangeLimit)\n\n",
                    deleted_paths);
             break;
@@ -1195,22 +1382,26 @@ Path *yenKShortestPaths(int (*calculatePathSimilarity)(Horizontal_Graph *,
         // Check lowest cost path if contains any edge that is at the limit
 
         int is_edge_limit = checkEdgeLimit(&B[0]);
-        while (is_edge_limit) {
+        while (is_edge_limit)
+        {
             deleted_paths++;
             free(B[0].nodes);
-            for (int i = 1; i < num_paths_in_B; i++) {
+            for (int i = 1; i < num_paths_in_B; i++)
+            {
                 B[i - 1] = B[i];
             }
             num_paths_in_B--;
 
-            if (num_paths_in_B == 0) {
+            if (num_paths_in_B == 0)
+            {
                 break;
             }
 
             is_edge_limit = checkEdgeLimit(&B[0]);
         }
 
-        if (num_paths_in_B == 0) {
+        if (num_paths_in_B == 0)
+        {
             printf("No more paths in B! %d paths deleted.(EdgeLimit)\n\n",
                    deleted_paths);
             break;
@@ -1228,10 +1419,13 @@ Path *yenKShortestPaths(int (*calculatePathSimilarity)(Horizontal_Graph *,
             &avg_sim); // there are k paths in A currently(A => K - shortest
                        // path list)
 
-        while (is_similar) {
-            if (avg_sim < min_sim) {
+        while (is_similar)
+        {
+            if (avg_sim < min_sim)
+            {
                 min_sim = avg_sim;
-                if (temp_path.nodes != NULL) {
+                if (temp_path.nodes != NULL)
+                {
                     free(temp_path.nodes);
                 }
                 temp_path.num_nodes = B[0].num_nodes;
@@ -1242,12 +1436,14 @@ Path *yenKShortestPaths(int (*calculatePathSimilarity)(Horizontal_Graph *,
             }
             // Remove the lowest cost path from B, (shift)
             free(B[0].nodes);
-            for (int i = 1; i < num_paths_in_B; i++) {
+            for (int i = 1; i < num_paths_in_B; i++)
+            {
                 B[i - 1] = B[i];
             }
             num_paths_in_B--;
 
-            if (num_paths_in_B == 0) {
+            if (num_paths_in_B == 0)
+            {
                 break;
             }
 
@@ -1255,14 +1451,29 @@ Path *yenKShortestPaths(int (*calculatePathSimilarity)(Horizontal_Graph *,
                 horizontal_graph, vertical_graph, A, &B[0], k, &avg_sim);
         }
 
-        if (num_paths_in_B == 0) {
+        if (num_paths_in_B == 0)
+        {
             A[k].cost = temp_path.cost;
             A[k].num_nodes = temp_path.num_nodes;
             A[k].nodes = (Node *)malloc(temp_path.num_nodes * sizeof(Node));
             memcpy(A[k].nodes, temp_path.nodes,
                    temp_path.num_nodes * sizeof(Node));
             // printf("No more paths in B!(Similarity)\n\n");
-        } else {
+        }
+        else if (num_paths_in_B == 1)
+        {
+            // Only one path in B, select it as the next best path.
+            A[k].cost = B[0].cost;
+            A[k].num_nodes = B[0].num_nodes;
+            A[k].nodes = (Node *)malloc(B[0].num_nodes * sizeof(Node));
+            memcpy(A[k].nodes, B[0].nodes, B[0].num_nodes * sizeof(Node));
+
+            // Remove the selected path from B.
+            free(B[0].nodes);
+            num_paths_in_B--;
+        }
+        else
+        {
             // Add the lowest cost path becomes the k-shortest path.
             A[k].cost = B[0].cost;
             A[k].num_nodes = B[0].num_nodes;
@@ -1271,7 +1482,8 @@ Path *yenKShortestPaths(int (*calculatePathSimilarity)(Horizontal_Graph *,
 
             // Remove the lowest cost path from B, (shift)
             free(B[0].nodes);
-            for (int i = 1; i < num_paths_in_B; i++) {
+            for (int i = 1; i < num_paths_in_B; i++)
+            {
                 B[i - 1] = B[i];
             }
             num_paths_in_B--;
@@ -1284,7 +1496,8 @@ Path *yenKShortestPaths(int (*calculatePathSimilarity)(Horizontal_Graph *,
         checkEdgeFrequencies(&A[k], copy_horizontal_graph, copy_vertical_graph,
                              horizontal_graph, vertical_graph);
 
-        if (temp_path.nodes != NULL) {
+        if (temp_path.nodes != NULL)
+        {
             free(temp_path.nodes);
         }
 
@@ -1295,7 +1508,8 @@ Path *yenKShortestPaths(int (*calculatePathSimilarity)(Horizontal_Graph *,
     }
 
     // Free memory
-    for (int i = 0; i < num_paths_in_B; i++) {
+    for (int i = 0; i < num_paths_in_B; i++)
+    {
         free(B[i].nodes);
     }
     free(B);
@@ -1311,23 +1525,26 @@ Path *yenKShortestPaths(int (*calculatePathSimilarity)(Horizontal_Graph *,
 
     // return k-shortest-paths (at most k)
     printf("Num paths: %d\n\n", *num_paths_in_A);
+
     return A;
 }
 
-int main() {
+int main()
+{
     // Input file
     FILE *input_file;
-    char input_filename[] = "../Graph 2/Output_050_050.txt";
+    char input_filename[] = "../Graph2/2018_114.txt";
 
     // Open input file
     input_file = fopen(input_filename, "r");
-    if (input_file == NULL) {
+    if (input_file == NULL)
+    {
         perror("Error opening input file.");
         return 1;
     }
 
     int num_nodes = 114;  // hardcoded, change with actual number of nodes
-    int num_edges = 2688; // hardcoded, change with actual number of edges
+    int num_edges = 2018; // hardcoded, change with actual number of edges
 
     // For cost version
     Horizontal_Graph *horizontal_graph =
@@ -1347,14 +1564,18 @@ int main() {
     // Read edges from input file
     while (fscanf(input_file, "%d %d %d %d %d %d %f %f %f %f", &edge_id,
                   &start_node, &end_node, &start_layer, &end_layer, &edge_type,
-                  &length, &flight_cost, &noise_cost, &total_cost) == 10) {
-        if (edge_type != 0) { // Add Vertical edge
+                  &length, &flight_cost, &noise_cost, &total_cost) == 10)
+    {
+        if (edge_type != 0)
+        { // Add Vertical edge
             addVerticalEdge(vertical_graph, start_node, start_layer, end_layer,
                             total_cost);
             // Add Vertical edge for length version
             addVerticalEdge(vertical_graph_length, start_node, start_layer,
                             end_layer, length);
-        } else { // Add Horizontal edge
+        }
+        else
+        { // Add Horizontal edge
             addHorizontalEdge(horizontal_graph, start_node, end_node,
                               start_layer, total_cost);
             // Add Horizontal edge for length version
@@ -1375,8 +1596,7 @@ int main() {
     // Create an array of sources
     Node sources[] = {{0, 0}, {1, 0}, {3, 0}, {4, 0}, {6, 0}, {2, 1}, {5, 1}};
     // Create an array of destinations
-    Node destinations[] = {{7, 0}, {11, 0}, {14, 0}, {15, 0}, {17, 0}, {18, 0},
-                           {8, 1}, {9, 1},  {10, 2}, {12, 3}, {16, 3}, {13, 4}};
+    Node destinations[] = {{7, 0}, {11, 0}, {14, 0}, {15, 0}, {17, 0}, {18, 0}, {8, 1}, {9, 1}, {10, 2}, {12, 3}, {16, 3}, {13, 4}};
     int num_sources = sizeof(sources) / sizeof(sources[0]);
     int num_destinations = sizeof(destinations) / sizeof(destinations[0]);
 
@@ -1386,7 +1606,7 @@ int main() {
 
     int num_paths_in_A; // How many paths are stored in A, could be less than
                         // expected k value
-    int num_k_shortest_paths = 20;
+    int num_k_shortest_paths = 15;
 
     int num_od_pairs =
         num_sources * num_destinations; // Total number of OD pairs
@@ -1399,15 +1619,18 @@ int main() {
     int num_path_not_found = 0;
     // Iterate through each source-destination pair and run the Yen algorithm
     int k = 0;
-    for (int i = 0; i < num_sources; i++) {
-        for (int j = 0; j < num_destinations; j++) {
+    for (int i = 0; i < num_sources; i++)
+    {
+        for (int j = 0; j < num_destinations; j++)
+        {
             // Yen's algorithm
             Path *k_shortest_paths = yenKShortestPaths(
                 calculatePathSimilarity, horizontal_graph, vertical_graph,
                 horizontal_graph_length, vertical_graph_length, sources[i],
                 destinations[j], num_k_shortest_paths, &num_paths_in_A);
             // No path between source and destination
-            if (k_shortest_paths == NULL) {
+            if (k_shortest_paths == NULL)
+            {
                 metric1_od_pairs_cost[k] = 0;
                 metric2_od_pairs_cost[k] = 0;
                 num_path_not_found++;
@@ -1420,11 +1643,14 @@ int main() {
             metric1_od_pairs_cost[k] = sum;
             metric2_od_pairs_cost[k] = calculateMetric2Cost(
                 k_shortest_paths, num_paths_in_A, num_edges);
+
+            total_paths += num_paths_in_A;
+            total_cost += sum; // Toplam maliyeti güncelle
+
             k++;
             // Make local edge frequencies 0 again for the next k-shortest-path
             // list
             memset(edge_frequencies_local, 0, num_edges * sizeof(int));
-
             // Free paths
             freePaths(k_shortest_paths, num_paths_in_A);
         }
@@ -1451,6 +1677,10 @@ int main() {
 
     printf("Metric 2 Mean: %f\n", metric2_mean);
     printf("Metric 2 Standard Deviation: %f\n", metric2_standard_deviation);
+
+    printf("\n\n");
+    printf("Total number of paths for all OD pairs: %d\n", total_paths);
+    printf("Total cost for all paths: %f\n", total_cost);
 
     // edgeFrequenciesToFile(num_edges);
 

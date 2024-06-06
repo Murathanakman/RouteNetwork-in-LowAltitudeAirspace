@@ -1557,7 +1557,7 @@ int main()
 
     int num_paths_in_A; // How many paths are stored in A, could be less than
                         // expected k value
-    int num_k_shortest_paths = 5;
+    int num_k_shortest_paths = 20;
 
     int num_od_pairs =
         num_sources * num_destinations; // Total number of OD pairs

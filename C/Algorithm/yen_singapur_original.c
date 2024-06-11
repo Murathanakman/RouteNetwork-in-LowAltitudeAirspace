@@ -1140,6 +1140,90 @@ Path dijkstra(Horizontal_Graph *horizontal_graph,
     return shortest_path;
 }
 
+void saveEdgeFrequenciesToFile(int *edge_frequencies_local, int num_edges, int source_id, int destination_id)
+{
+    char filename[50];
+    snprintf(filename, sizeof(filename), "./edge_frequencies_%d_to_%d.txt", source_id, destination_id);
+
+    FILE *output_file = fopen(filename, "w");
+    if (output_file == NULL)
+    {
+        perror("Error opening file");
+        return;
+    }
+
+    for (int i = 0; i < num_edges; i++)
+    {
+        if (edge_frequencies_local[i] == 0)
+        {
+            continue;
+        }
+        int freq = edge_frequencies_local[i];
+        int edge_id = i + 1;
+        fprintf(output_file, "%d %d\n", edge_id, freq);
+    }
+
+    fclose(output_file);
+}
+
+void resetEdgeFrequencies(int *edge_frequencies_local, int num_edges)
+{
+    memset(edge_frequencies_local, 0, num_edges * sizeof(int));
+}
+
+void updateEdgeUsageCount(Path *paths, int K, int *edge_usage_count, int num_edges)
+{
+    // Temporary array to mark if an edge is used in the current path
+    int *edge_used_in_path = (int *)malloc(num_edges * sizeof(int));
+
+    for (int i = 0; i < K; i++)
+    {
+        // Reset the temporary array for each path
+        memset(edge_used_in_path, 0, num_edges * sizeof(int));
+
+        for (int j = 0; j < paths[i].num_nodes - 1; j++)
+        {
+            Node node_1 = paths[i].nodes[j];
+            Node node_2 = paths[i].nodes[j + 1];
+
+            int edge_id = getEdgeId(node_1.node_id, node_2.node_id, node_1.layer, node_2.layer);
+            if (edge_id != -1 && !edge_used_in_path[edge_id - 1])
+            {
+                edge_usage_count[edge_id - 1]++;
+                edge_used_in_path[edge_id - 1] = 1;
+            }
+        }
+    }
+    free(edge_used_in_path);
+}
+
+void saveEdgeUsageCountToFile(int *edge_usage_count, int num_edges, int source_id, int destination_id, int total_paths)
+{
+    char filename[50];
+    snprintf(filename, sizeof(filename), "./edge_usage_count_%d_to_%d.txt", source_id, destination_id);
+
+    FILE *output_file = fopen(filename, "w");
+    if (output_file == NULL)
+    {
+        perror("Error opening file");
+        return;
+    }
+
+    for (int i = 0; i < num_edges; i++)
+    {
+        if (edge_usage_count[i] == 0)
+        {
+            continue;
+        }
+        int count = edge_usage_count[i];
+        int edge_id = i + 1;
+        float usage_ratio = ((float)count / total_paths) * 100; // Calculate usage ratio
+        fprintf(output_file, "%d %d %.2f%%\n", edge_id, count, usage_ratio);
+    }
+
+    fclose(output_file);
+}
+
 Path *yenKShortestPaths(int (*calculatePathSimilarity)(Horizontal_Graph *,
                                                        Vertical_Graph *, Path *,
                                                        Path *, int, float *),
@@ -1147,12 +1231,15 @@ Path *yenKShortestPaths(int (*calculatePathSimilarity)(Horizontal_Graph *,
                         Vertical_Graph *vertical_graph,
                         Horizontal_Graph *horizontal_graph_length,
                         Vertical_Graph *vertical_graph_length, Node source,
-                        Node destination, int K, int *num_paths_in_A)
+                        Node destination, int K, int *num_paths_in_A, int num_edges)
 {
     // Original matrices (will be used to restore the graph later)
     Horizontal_Graph *copy_horizontal_graph =
         copyHorizontalGraph(horizontal_graph);
     Vertical_Graph *copy_vertical_graph = copyVerticalGraph(vertical_graph);
+
+    // Reset edge frequencies for the current OD pair
+    resetEdgeFrequencies(edge_frequencies_local, num_edges);
 
     // Array to store K shortest paths
     Path *A = (Path *)malloc(K * sizeof(Path));
@@ -1463,6 +1550,22 @@ Path *yenKShortestPaths(int (*calculatePathSimilarity)(Horizontal_Graph *,
         k++; // New path in A
     }
 
+    // Save edge frequencies for the current OD pair
+    saveEdgeFrequenciesToFile(edge_frequencies_local, num_edges, source.node_id, destination.node_id);
+
+    // Create and reset edge usage count array
+    int *edge_usage_count = (int *)malloc(num_edges * sizeof(int));
+    memset(edge_usage_count, 0, num_edges * sizeof(int));
+
+    // Update edge usage count
+    updateEdgeUsageCount(A, *num_paths_in_A, edge_usage_count, num_edges);
+
+    // Save edge usage count to file
+    saveEdgeUsageCountToFile(edge_usage_count, num_edges, source.node_id, destination.node_id, *num_paths_in_A);
+
+    // Free edge usage count array
+    free(edge_usage_count);
+
     // Free memory
     for (int i = 0; i < num_paths_in_B; i++)
     {
@@ -1502,43 +1605,32 @@ int main()
     int num_edges = 2018; // hardcoded, change with actual number of edges
 
     // For cost version
-    Horizontal_Graph *horizontal_graph =
-        initializeHorizontalGraph(num_nodes, num_edges);
-    Vertical_Graph *vertical_graph =
-        initializeVerticalGraph(num_nodes, num_edges);
+    Horizontal_Graph *horizontal_graph = initializeHorizontalGraph(num_nodes, num_edges);
+    Vertical_Graph *vertical_graph = initializeVerticalGraph(num_nodes, num_edges);
 
     // For length version
-    Horizontal_Graph *horizontal_graph_length =
-        initializeHorizontalGraph(num_nodes, num_edges);
-    Vertical_Graph *vertical_graph_length =
-        initializeVerticalGraph(num_nodes, num_edges);
+    Horizontal_Graph *horizontal_graph_length = initializeHorizontalGraph(num_nodes, num_edges);
+    Vertical_Graph *vertical_graph_length = initializeVerticalGraph(num_nodes, num_edges);
 
     int edge_id, start_node, end_node, start_layer, end_layer, edge_type;
     float length, total_cost, flight_cost, noise_cost;
 
     // Read edges from input file
-    while (fscanf(input_file, "%d %d %d %d %d %d %f %f %f %f", &edge_id,
-                  &start_node, &end_node, &start_layer, &end_layer, &edge_type,
-                  &length, &flight_cost, &noise_cost, &total_cost) == 10)
+    while (fscanf(input_file, "%d %d %d %d %d %d %f %f %f %f", &edge_id, &start_node, &end_node, &start_layer, &end_layer, &edge_type, &length, &flight_cost, &noise_cost, &total_cost) == 10)
     {
         if (edge_type != 0)
         { // Add Vertical edge
-            addVerticalEdge(vertical_graph, start_node, start_layer, end_layer,
-                            total_cost);
+            addVerticalEdge(vertical_graph, start_node, start_layer, end_layer, total_cost);
             // Add Vertical edge for length version
-            addVerticalEdge(vertical_graph_length, start_node, start_layer,
-                            end_layer, length);
+            addVerticalEdge(vertical_graph_length, start_node, start_layer, end_layer, length);
         }
         else
         { // Add Horizontal edge
-            addHorizontalEdge(horizontal_graph, start_node, end_node,
-                              start_layer, total_cost);
+            addHorizontalEdge(horizontal_graph, start_node, end_node, start_layer, total_cost);
             // Add Horizontal edge for length version
-            addHorizontalEdge(horizontal_graph_length, start_node, end_node,
-                              start_layer, length);
+            addHorizontalEdge(horizontal_graph_length, start_node, end_node, start_layer, length);
         }
-        // Insert edge with edge_id to hash table, we will use it while
-        // calculating edge frequencies
+        // Insert edge with edge_id to hash table, we will use it while calculating edge frequencies
         insertEdge(start_node, end_node, start_layer, end_layer, edge_id);
     }
 
@@ -1555,15 +1647,12 @@ int main()
     Node source = {0, 0};
     Node destination = {13, 4};
 
-    int num_paths_in_A; // How many paths are stored in A, could be less than
-                        // expected k value
-    int num_k_shortest_paths = 20;
+    int num_paths_in_A; // How many paths are stored in A, could be less than expected k value
+    int num_k_shortest_paths = 15;
 
-    int num_od_pairs =
-        num_sources * num_destinations; // Total number of OD pairs
+    int num_od_pairs = num_sources * num_destinations; // Total number of OD pairs
 
-    float metric1_od_pairs_cost[num_od_pairs]; // Total cost of k paths of each
-                                               // OD pair, Metric 1
+    float metric1_od_pairs_cost[num_od_pairs]; // Total cost of k paths of each OD pair, Metric 1
     float metric2_od_pairs_cost[num_od_pairs]; // Cost according to metric 2
 
     float sum = 0; // Metric 1
@@ -1574,11 +1663,14 @@ int main()
     {
         for (int j = 0; j < num_destinations; j++)
         {
+            // Reset edge frequencies for the current OD pair
+            resetEdgeFrequencies(edge_frequencies_local, num_edges);
+
             // Yen's algorithm
             Path *k_shortest_paths = yenKShortestPaths(
                 calculatePathSimilarity, horizontal_graph, vertical_graph,
                 horizontal_graph_length, vertical_graph_length, sources[i],
-                destinations[j], num_k_shortest_paths, &num_paths_in_A);
+                destinations[j], num_k_shortest_paths, &num_paths_in_A, num_edges);
             if (k_shortest_paths == NULL)
             {
                 metric1_od_pairs_cost[k] = 0;
@@ -1591,11 +1683,10 @@ int main()
             sum = totalKSPCost(k_shortest_paths, num_paths_in_A);
 
             metric1_od_pairs_cost[k] = sum;
-            metric2_od_pairs_cost[k] = calculateMetric2Cost(
-                k_shortest_paths, num_paths_in_A, num_edges);
+            metric2_od_pairs_cost[k] = calculateMetric2Cost(k_shortest_paths, num_paths_in_A, num_edges);
             k++;
-            // Make edge frequencies 0 again for the next k-shortest-path list
-            memset(edge_frequencies_local, 0, num_edges * sizeof(int));
+            // Save edge frequencies for the current OD pair
+            saveEdgeFrequenciesToFile(edge_frequencies_local, num_edges, sources[i].node_id, destinations[j].node_id);
 
             // Free paths
             freePaths(k_shortest_paths, num_paths_in_A);
@@ -1606,8 +1697,7 @@ int main()
 
     // Metric 1
     float metric1_mean = calculateMean(metric1_od_pairs_cost, num_od_pairs, num_paths_not_found);
-    float metric1_standard_deviation =
-        calculateSD(metric1_od_pairs_cost, metric1_mean, num_od_pairs, num_paths_not_found);
+    float metric1_standard_deviation = calculateSD(metric1_od_pairs_cost, metric1_mean, num_od_pairs, num_paths_not_found);
 
     printf("Metric 1 Mean: %f\n", metric1_mean);
     printf("Metric 1 Standard Deviation: %f\n", metric1_standard_deviation);
@@ -1616,8 +1706,7 @@ int main()
 
     // Metric 2
     float metric2_mean = calculateMean(metric2_od_pairs_cost, num_od_pairs, num_paths_not_found);
-    float metric2_standard_deviation =
-        calculateSD(metric2_od_pairs_cost, metric2_mean, num_od_pairs, num_paths_not_found);
+    float metric2_standard_deviation = calculateSD(metric2_od_pairs_cost, metric2_mean, num_od_pairs, num_paths_not_found);
 
     printf("Metric 2 Mean: %f\n", metric2_mean);
     printf("Metric 2 Standard Deviation: %f\n", metric2_standard_deviation);
@@ -1631,11 +1720,9 @@ int main()
         destination, num_k_shortest_paths, &num_paths_in_A, limited_edges,
         num_limited_edges);
 
-    // Calculate mean and standard deviation of path costs from k-shortest paths
-    // list
+    // Calculate mean and standard deviation of path costs from k-shortest paths list
     float mean = calculateMean(k_shortest_paths, num_paths_in_A);
-    float standard_deviation =
-        calculateSD(k_shortest_paths, mean, num_paths_in_A);
+    float standard_deviation = calculateSD(k_shortest_paths, mean, num_paths_in_A);
 
     // Print k-shortest paths
     printf("\nShortest paths from Node %d(Layer %d) to Node %d(Layer %d), Min: "
@@ -1646,22 +1733,9 @@ int main()
            mean, standard_deviation);
 
     for (int k = 0; k < num_paths_in_A; k++) {
-        printf("-----Path %d(Cost: %f, Vertices: %d):-----\n", k + 1,
-               k_shortest_paths[k].cost, k_shortest_paths[k].num_nodes);
-        for (int i = 0; i < k_shortest_paths[k].num_nodes; i++) {
-            printf("Node %d(Layer %d), ", k_shortest_paths[k].nodes[i].node_id,
-                   k_shortest_paths[k].nodes[i].layer);
-        }
-
-        printf("\n\n");
-    }
-
-    // Print paths to file (Node ID Layer ID Node ID Layer ID ... Node ID Layer
-    // ID)
-    pathsToFile(k_shortest_paths, num_paths_in_A);
+        printf("-----Path %d(Cost: %f, Vertices: %d):-----\n", k +
     */
-    // Print edge frequencies to a file(Edge_ID frequency)
-    edgeFrequenciesToFile(num_edges);
 
+    edgeFrequenciesToFile(num_edges);
     return 0;
 }

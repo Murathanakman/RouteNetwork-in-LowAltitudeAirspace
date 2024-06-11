@@ -22,11 +22,6 @@ int edge_frequencies[2018];       // change with actual number of edges
 int edge_frequencies_local[2018]; // Local frequencies for metric 2, change with
                                   // actual number of edges
 
-int protected_node_ids[] = {1, 2, 3};           // Örnek olarak 1, 2, 3 kimlikli düğümler
-int protected_edge_ids[][2] = {{1, 2}, {3, 4}}; // Örnek olarak (1,2) ve (3,4) kenarları
-int num_protected_nodes = 3;
-int num_protected_edges = 2;
-
 int total_paths = 0; // Total number of paths found
 
 // Limited Edge struct

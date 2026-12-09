@@ -1,4 +1,4 @@
-# Airspace Scenario Lab çalışma planı
+# Airspace Scenario Lab — LLM destekli rota karşılaştırması
 
 **Amaç.** Singapur için geliştirilmiş bitirme projesinin rota ağını, doğal dille kısıt girilebilen ve sonuçların haritada incelenebildiği bir simülasyona dönüştürmek. Portföy teslimi canlı demo, tekrar çalıştırılabilir model değerlendirmesi ve ölçümleriyle birlikte yayınlanmış bir uygulama olacak.
 
@@ -6,7 +6,7 @@
 
 ## Step 0 — Demo sözleşmesi ve arşiv doğrulaması
 
-**Durum.** Step 5 tamamlandı. Gemini 3.5 Flash-Lite ve `route-intent-baseline-v0` yayın adayı olarak seçildi. Step 6’nın yerel paketleme ve CI hazırlığı doğrulandı. Bulut dağıtımı bekliyor.
+**Durum.** Step 5 tamamlandı. Gemini 3.5 Flash-Lite LLM ile `route-intent-baseline-v0` yayın adayı olarak seçildi. Step 6’nın yerel Docker doğrulaması ve ilk GitHub Actions CI koşusu geçti. Cloud Run dağıtımı bekliyor.
 
 - [x] Demo akışını sabitle. “V7’den D3’e, en kısa rotadan en fazla %10 uzun, daha düşük gürültü skorlu bir rota bul.” Takip isteği “Sınırı %5’e indir.”
 - [x] [Kenar tablosunu](C/Graph2/2018_114.txt) ve [koordinat tablosunu](Python/Outputs/all_points.txt) başlangıç veri sürümü olarak seç. 114 kayıtlı konum, beş katman ve 2.018 yönlü kenar var. Kenarlardaki konum kimlikleri koordinat dosyasında doğrulandı. Ham graf 7 kalkış ve 12 teslimat noktası arasındaki 84 çiftin tamamını bağlıyor.
@@ -84,14 +84,15 @@ Nihai canlı koşuda Gemini 3.5 Flash-Lite ile her prompt 50 istekte 48 tam eşl
 - [ ] Google Cloud projesini ve Secret Manager’ı yapılandır. İmajı Artifact Registry’ye yükle, özel staging’e dağıt ve aynı özeti production’a terfi ettir.
 - [ ] Canlı HTTPS adresinde haritayı, doğal dili, %10 → %5 akışını ve manuel formu doğrula. Önceki revizyona dönüşü staging’de prova et ve sıcak isteklerin p95 süresini örnek sayısıyla kaydet.
 
-Chrome, yerel konteynerde %10’da iki rota ve %5’te tek rota çizdi. Yerel Linux AMD64 imajında canlı Gemini istekleri aynı akışı doğruladı. Bu koşuda 30 sıcak manuel karşılaştırmada istemci p95 değeri 5,54 ms idi. GitHub workflow sözdizimi ve geri dönüş mantığı yerelde kontrol edildi. CI dal gönderimlerinde çalışır. Cloud Run dağıtımı bekliyor.
+Chrome, yerel konteynerde %10’da iki rota ve %5’te tek rota çizdi. Yerel Linux AMD64 imajında canlı Gemini istekleri aynı akışı doğruladı. Bu koşuda 30 sıcak manuel karşılaştırmada istemci p95 değeri 5,54 ms idi. GitHub Actions’ta backend, frontend ve AMD64 konteyner kontrolleri geçti. [İlk CI koşusu](https://github.com/Murathanakman/RouteNetwork-in-LowAltitudeAirspace/actions/runs/48379729709)
 
 **Bitiş ölçütü.** Çalışan URL, başarılı staging ve yayın kontrolleri, kaydedilmiş ölçümler ve denenmiş geri dönüş var.
 
 ## Step 7 — Portföy ve mülakat teslimi
 
-- [ ] İngilizce README’ye canlı demo bağlantısı, kurulum komutları, bitirme projesiyle ilişki, mimari, veri atıfları ve ölçülmüş model karşılaştırmasını ekle.
-- [ ] 60–90 saniyelik demo kaydında ilk isteği, yorum kartını, iki rotayı ve %5 değişikliğini göster. Mülakat için model seçiminin gerekçesini ve bir hata vakasının nasıl ele alındığını hazırla.
-- [ ] CV maddesini tamamlanan özelliklere ve ölçümlere göre yaz. Demo bağlantısını ve yeniden çalıştırma adımlarını son kez kontrol et.
+- [x] [İngilizce portföy README’sine](README.md) LLM entegrasyonunu, prompt engineering deneyini, yerel Docker demosunu, tezle ilişkiyi, mimariyi, veri atıflarını ve doğrulanmış CI sonucunu ekle.
+- [x] CV başlığında ve İngilizce mülakat özetinde LLM’i açıkça adlandır. CV maddelerinde 50 istekli prompt değerlendirmesini, %96 tam eşleşmeyi ve Docker, GitHub Actions ile tamamlanan dağıtım hazırlığını belirt.
+- [ ] 60–90 saniyelik demo kaydında ilk isteği, yorum kartını, iki rotayı ve %5 değişikliğini göster.
+- [ ] Cloud Run yayını hazır olduğunda canlı demo bağlantısını ekle ve yayın akışını kontrol et.
 
 **Projenin bitiş ölçütü.** Bir ziyaretçi demo akışını tek başına çalıştırabiliyor, bir mühendis sonuçları ve model karşılaştırmasını tekrar üretebiliyor, sen de rota hesabı ile LLM yorumunun farklı hata türlerini mülakatta somut bir örnekle açıklayabiliyorsun.

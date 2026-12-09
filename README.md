@@ -1,12 +1,64 @@
-# Airspace Scenario Lab
+# Airspace Scenario Lab — LLM-Assisted Route Comparison
 
-Airspace Scenario Lab extends a capstone project on low-altitude route networks in Singapore. The application is being built to compare simulated routes by distance and modeled noise. The original C, Python, and QGIS research files are in [`C/`](C/), [`Python/`](Python/), and [`QGIS/`](QGIS/).
+Compare the shortest route with a lower-noise alternative on a simulated low-altitude airspace network in Singapore. The app integrates Gemini 3.5 Flash-Lite as a large language model (LLM) to extract route constraints from English or Turkish requests. A deterministic graph solver computes the routes, and React and MapLibre display their distances and modeled noise scores.
 
-FastAPI serves a versioned graph, a route comparison, and a natural-language interpreter. The React app draws routes on an interactive Singapore map and compares their distance and modeled noise. See the [project plan](PROJECT_PLAN.md) for milestones and acceptance criteria.
+This project extends my undergraduate thesis on low-altitude route networks with LLM prompt engineering, a reproducible evaluation, and production AI deployment workflows. The original C, Python, and QGIS research is preserved in [`C/`](C/), [`Python/`](Python/), and [`QGIS/`](QGIS/). [Passing CI run](https://github.com/Murathanakman/RouteNetwork-in-LowAltitudeAirspace/actions/runs/48379729709)
 
-## Run locally
+## Try the demo
 
-Use Python 3.13 and a standalone Node.js 24 installation. From the project root, run the API in one terminal.
+Build and start the single-image demo from the repository root. The manual form works without an API key.
+
+```sh
+docker build -t airspace-scenario-lab .
+docker run --rm -p 127.0.0.1:8080:8080 airspace-scenario-lab
+```
+
+Open [the demo on localhost](http://127.0.0.1:8080). The form starts with **V7 → D3** and a **10%** extra-distance allowance. Change the allowance to **5%** and select **Compare routes** to see the quieter option disappear.
+
+| Allowance over the shortest route | Routes shown on the map |
+| --- | --- |
+| 10% | Shortest route at 7,712.13 m and 2.23 noise score. Quieter route at 8,232.08 m and 0.83 noise score. |
+| 5% | Shortest route at 7,712.13 m and 2.23 noise score. |
+
+To try natural language, copy `apps/api/.env.example` to `apps/api/.env`, set `GEMINI_API_KEY`, and add `--env-file apps/api/.env` to the `docker run` command. In **New request**, enter “Find a quieter route from V7 to D3 with at most 10% extra distance.” Review the editable fields and the quoted text supporting them, then select **Apply and compare**. Choose **Refine limit**, enter “%5’e indir,” and apply the result. The follow-up keeps V7 and D3 and changes the distance allowance.
+
+## How it works
+
+```mermaid
+flowchart LR
+    Text[English or Turkish request] --> Interpret[FastAPI interpretation endpoint]
+    Interpret --> Gemini[Gemini LLM structured extraction]
+    Gemini --> Review[Server validation and editable review]
+    Review --> Compare[FastAPI comparison endpoint]
+    Form[Manual form] --> Compare
+    Compare --> Solver[Shortest-path and constrained noise search]
+    Solver --> Map[MapLibre routes and scores]
+```
+
+`POST /api/interpret` checks Gemini’s response against the JSON schema, the graph catalog, and exact quotes from the request. A verified scenario appears in the review card. The endpoint can ask the user to clarify an ambiguous request. A refine request keeps the current departure and destination.
+
+`POST /api/compare` uses reverse Dijkstra to establish the shortest distance. A second search keeps nondominated distance and noise labels and finds the lowest modeled noise score within the distance cap. It displays an alternative when that route improves on the shortest route’s score. Both input paths use the same solver and return GeoJSON.
+
+The Gemini adapter uses bounded retries with backoff, a 10-second per-attempt limit, and a 30-second total deadline. Structured logs record the model, prompt, graph version, latency, and outcome. The manual form remains usable when Gemini is unavailable or its request budget is exhausted.
+
+## LLM prompt engineering and evaluation
+
+I compared an instruction-only baseline with a few-shot variant that adds worked examples. Both prompts used the same Gemini LLM, JSON schema, and validation rules. I evaluated them on 50 held-out requests in 25 English–Turkish pairs. An exact match requires the expected interpretation status and all expected scenario fields. The p95 measurements include retry time.
+
+| Prompt | Exact matches | Incorrect `ready` decisions | Terminal provider errors | p95 latency |
+| --- | ---: | ---: | ---: | ---: |
+| Baseline instructions | 48/50 (96%) | 0/27 | 0 | 23.1 s |
+| Instructions with examples | 48/50 (96%) | 0/26 | 1 | 20.8 s |
+
+Both prompts tied on exact matches. The examples prompt had one terminal timeout. The baseline met the release check of zero incorrect `ready` decisions and zero terminal provider errors in this run, so it is the app default. Its two misses returned `unsupported` for a Turkish departure correction and an unknown location alias. [Evaluation dataset](evals/route_intent_holdout.jsonl) · [Reproduction guide](evals/README.md)
+
+## Production AI deployment workflow
+
+GitHub Actions verifies the FastAPI tests, the scripted evaluation, React tests and build, and the Linux AMD64 image. The container smoke test checks the app, graph, map data, and manual comparison with Gemini unavailable. Cloud Run staging and image-promotion workflows are prepared. Cloud rollout is pending. [CI result](https://github.com/Murathanakman/RouteNetwork-in-LowAltitudeAirspace/actions/runs/48379729709) · [Deployment guide](docs/deployment.md)
+
+### Run from source
+
+Use Python 3.13 and Node.js 24. From the repository root, start FastAPI in one terminal.
 
 ```sh
 cd apps/api
@@ -16,7 +68,7 @@ python -m pip install -r requirements.lock
 python -m uvicorn airspace_api.main:app --reload
 ```
 
-Run the web app in a second terminal from the project root.
+Start React in a second terminal.
 
 ```sh
 cd apps/web
@@ -24,46 +76,12 @@ npm ci
 npm run dev
 ```
 
-Open [the web app](http://localhost:5173). The Vite dev server proxies API requests to FastAPI on port 8000. FastAPI exposes [health](http://localhost:8000/healthz), [the graph summary](http://localhost:8000/api/graph), and [OpenAPI documentation](http://localhost:8000/docs).
+Open [the Vite app](http://localhost:5173) or [the API reference](http://localhost:8000/docs). Enable Gemini by setting `GEMINI_API_KEY` or `GOOGLE_API_KEY` in the FastAPI process environment. The defaults are `gemini-3.5-flash-lite` and `route-intent-baseline-v0`, with overrides through `AIRSPACE_LLM_MODEL` and `AIRSPACE_PROMPT_VERSION`.
 
-The form opens with the V7 → D3 demo at 10%. Set the allowance to 5% and select **Compare routes** to see the shorter route on its own. The basemap uses [the archived Singapore outline](<Python/Datasets/Singapore Boundary/SingaporeBoundary.geojson>) served by the API.
+Run `python -m pytest` from `apps/api` and `npm test` from `apps/web`. To run the browser suite, install Chromium with `npx playwright install chromium` and run `npm run test:e2e` from `apps/web`. The suite uses scripted Gemini responses to check the review card, route rendering, and manual fallback.
 
-## Compare routes
+## Data and attribution
 
-Use aliases from the graph catalog. The origin is a vertiport, the destination is a delivery site, and the allowance is a nonnegative percentage of the shortest route's distance.
+The Docker demo uses [`singapore-synthetic-v1`](data/demo/graph_manifest.json) with fictional routes and modeled noise scores. Its Singapore outline comes from the public-domain Natural Earth dataset. [Natural Earth terms](https://www.naturalearthdata.com/about/terms-of-use/)
 
-```sh
-curl -fsS http://localhost:8000/api/compare \
-  -H 'Content-Type: application/json' \
-  -d '{"origin":"V7","destination":"D3","max_extra_distance_pct":10}'
-```
-
-The response includes the graph version, the applied limit in centimeters (`max_distance_cm`), and each route's distance in meters, noise score, edge IDs, layer-aware vertices, and WGS 84 GeoJSON geometry. `alternative_found` returns a strictly lower-scoring route within the limit. `no_improving_alternative` returns only the shortest route. `no_route` means the destination is unreachable in the snapshot.
-
-## Interpret a request
-
-Set `GEMINI_API_KEY` (or `GOOGLE_API_KEY`) in the API server's environment before starting Uvicorn. The default configuration uses `gemini-3.5-flash-lite` and `route-intent-baseline-v0`. Use `AIRSPACE_LLM_MODEL` or `AIRSPACE_PROMPT_VERSION` to override them. The manual form works without an API key.
-
-In the web app, use **New request** with `V7’den D3’e en fazla %10 ek mesafeyle bir rota bul.` or `From V7 to D3, keep extra distance to 10%.` Review the suggested fields and their source quotes, edit them if needed, then select **Apply and compare**. Select **Refine limit** and enter `%5’e indir` to propose a new percentage for the active comparison. This mode preserves the departure and destination.
-
-`POST /api/interpret` takes `text` and `mode` (`new` or `refine`). In `refine` mode, also pass the active `current_scenario` using the `/api/compare` request shape. A `ready` response contains an editable `scenario`, checked `evidence`, and the prompt and model identifiers. `needs_clarification` and `unsupported` carry a message. Provider failures return an HTTP error with a reason code. Applying a suggestion calls `/api/compare`.
-
-## Evaluate Gemini prompts
-
-The [evaluation guide](evals/README.md) explains the fixed bilingual test set, the two-prompt Gemini benchmark, and how to reproduce the results. The live benchmark reads the Gemini key from the process environment or a local `apps/api/.env` file.
-
-## Verify
-
-Run `python -m pytest` in `apps/api` with the virtual environment active. Run `npm test` and `npm run build` in `apps/web`.
-
-After installing the API dependencies, use `npx playwright install chromium` and `npm run test:e2e` in `apps/web`. Playwright starts both services and checks the API responses, editable interpretation card, and rendered map routes. The browser suite substitutes scripted replies at the model-provider boundary so it runs without API keys. It uses `apps/api/.venv` when present. Set `AIRSPACE_API_PYTHON` to use another Python executable, or `AIRSPACE_BROWSER_CHANNEL=chrome` to use an installed Google Chrome.
-
-## Deployment
-
-The [deployment guide](docs/deployment.md) covers the single-image build, the synthetic demo snapshot, and the GitHub Actions workflows for testing, private Cloud Run staging, and promotion of the verified image to production.
-
-## Graph snapshot
-
-The [manifest](data/graph_manifest.json) pins the original [edge table](C/Graph2/2018_114.txt) and [coordinate table](Python/Outputs/all_points.txt) by SHA-256. The API validates the inputs and converts EPSG:3414 coordinates to WGS 84 (`EPSG:4326`) for the web app. The snapshot contains 114 recorded locations, 112 locations attached to edges, five layers, and 2,018 directed edges. The endpoint catalog contains seven vertiports and 12 delivery sites.
-
-The snapshot represents a historical simulation. Its noise scores are normalized model values. Review the source data's redistribution terms before packaging it for a public deployment.
+The source development setup and evaluation use the [archived graph](data/graph_manifest.json) with 114 recorded locations, five layers, and 2,018 directed edges. The manifest pins the original source tables by SHA-256, and the API converts their coordinates from EPSG:3414 to WGS 84. [Project plan](PROJECT_PLAN.md)

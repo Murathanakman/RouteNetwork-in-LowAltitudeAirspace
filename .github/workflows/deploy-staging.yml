@@ -1,0 +1,181 @@
+name: Deploy staging
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cloud-run-release
+  cancel-in-progress: false
+
+jobs:
+  checks:
+    uses: ./.github/workflows/ci.yml
+    with:
+      run_container: false
+
+  staging:
+    needs: checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    environment: staging
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      GCP_PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
+      GCP_REGION: ${{ vars.GCP_REGION }}
+      GCP_ARTIFACT_REPOSITORY: ${{ vars.GCP_ARTIFACT_REPOSITORY }}
+      CLOUD_RUN_SERVICE: ${{ vars.CLOUD_RUN_SERVICE }}
+      CLOUD_RUN_RUNTIME_SERVICE_ACCOUNT: ${{ vars.CLOUD_RUN_RUNTIME_SERVICE_ACCOUNT }}
+      CLOUD_RUN_SMOKE_SERVICE_ACCOUNT: ${{ vars.CLOUD_RUN_SMOKE_SERVICE_ACCOUNT }}
+      GEMINI_SECRET_NAME: ${{ vars.GEMINI_SECRET_NAME }}
+      GEMINI_SECRET_VERSION: ${{ vars.GEMINI_SECRET_VERSION }}
+      AIRSPACE_LLM_REQUESTS_PER_MINUTE: ${{ vars.AIRSPACE_LLM_REQUESTS_PER_MINUTE || '3' }}
+      AIRSPACE_LLM_REQUESTS_PER_DAY: ${{ vars.AIRSPACE_LLM_REQUESTS_PER_DAY || '60' }}
+      CLOUDSDK_CORE_DISABLE_PROMPTS: '1'
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.13'
+      - name: Check deployment configuration
+        shell: bash
+        run: |
+          for setting in GCP_PROJECT_ID GCP_REGION GCP_ARTIFACT_REPOSITORY CLOUD_RUN_SERVICE \
+            CLOUD_RUN_RUNTIME_SERVICE_ACCOUNT CLOUD_RUN_SMOKE_SERVICE_ACCOUNT \
+            GEMINI_SECRET_NAME GEMINI_SECRET_VERSION; do
+            if [[ -z "${!setting}" ]]; then
+              echo "Set $setting in the repository or staging environment variables." >&2
+              exit 1
+            fi
+          done
+          [[ "$GEMINI_SECRET_VERSION" =~ ^[1-9][0-9]*$ ]]
+          [[ "$AIRSPACE_LLM_REQUESTS_PER_MINUTE" =~ ^[1-9][0-9]*$ ]]
+          [[ "$AIRSPACE_LLM_REQUESTS_PER_DAY" =~ ^[1-9][0-9]*$ ]]
+      - name: Build and verify the image before publishing
+        shell: bash
+        run: |
+          docker build --platform linux/amd64 -t "airspace:$GITHUB_SHA" .
+          container=$(docker run --detach --publish 127.0.0.1:8080:8080 "airspace:$GITHUB_SHA")
+          trap 'docker logs "$container"; docker rm --force "$container" >/dev/null' EXIT
+          curl --fail --silent --show-error --max-time 5 --retry 30 --retry-delay 1 --retry-all-errors \
+            http://127.0.0.1:8080/healthz >/dev/null
+          python scripts/check_deployment.py --url http://127.0.0.1:8080
+      - uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3
+        with:
+          project_id: ${{ env.GCP_PROJECT_ID }}
+          workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.GCP_DEPLOY_SERVICE_ACCOUNT }}
+      - uses: google-github-actions/setup-gcloud@aa5489c8933f4cc7a4f7d45035b3b1440c9c10db # v3
+      - name: Push the tested image and resolve its digest
+        id: image
+        shell: bash
+        run: |
+          registry="${GCP_REGION}-docker.pkg.dev"
+          repository="$registry/$GCP_PROJECT_ID/$GCP_ARTIFACT_REPOSITORY/airspace-scenario-lab"
+          tag="$repository:$GITHUB_SHA-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          gcloud auth configure-docker "$registry" --quiet
+          docker tag "airspace:$GITHUB_SHA" "$tag"
+          docker push "$tag"
+          digest=$(gcloud artifacts docker images describe "$tag" --format='value(image_summary.digest)')
+          [[ "$digest" =~ ^sha256:[a-f0-9]{64}$ ]]
+          printf 'ref=%s@%s\n' "$repository" "$digest" >> "$GITHUB_OUTPUT"
+      - name: Deploy and verify private staging
+        shell: bash
+        env:
+          DEPLOY_IMAGE: ${{ steps.image.outputs.ref }}
+        run: |
+          run=(--project="$GCP_PROJECT_ID" --region="$GCP_REGION" --quiet)
+          tag="verify-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          suffix="r$(printf '%s' "$GITHUB_RUN_ID:$GITHUB_RUN_ATTEMPT" | sha256sum | cut -c1-10)"
+          existing=$(gcloud run services list "${run[@]}" --filter="metadata.name=$CLOUD_RUN_SERVICE" \
+            --format='value(metadata.name)')
+          previous=
+          initial_flags=()
+          if [[ "$existing" == "$CLOUD_RUN_SERVICE" ]]; then
+            previous=$(gcloud run services describe "$CLOUD_RUN_SERVICE" "${run[@]}" --format=json | \
+              jq -er '.status.traffic[] | select(.percent == 100) | .revisionName')
+            initial_flags+=(--no-traffic)
+          fi
+
+          gcloud run deploy "$CLOUD_RUN_SERVICE" "${run[@]}" "${initial_flags[@]}" \
+            --image="$DEPLOY_IMAGE" --tag="$tag" --revision-suffix="$suffix" --ingress=all \
+            --invoker-iam-check --no-allow-unauthenticated --service-account="$CLOUD_RUN_RUNTIME_SERVICE_ACCOUNT" \
+            --port=8080 --cpu=1 --memory=512Mi --concurrency=8 --timeout=45s \
+            --min=0 --max=1 --cpu-throttling \
+            --startup-probe='httpGet.path=/healthz,httpGet.port=8080,periodSeconds=2,timeoutSeconds=1,failureThreshold=15' \
+            --update-env-vars="AIRSPACE_APP_VERSION=$GITHUB_SHA,AIRSPACE_LLM_REQUESTS_PER_MINUTE=$AIRSPACE_LLM_REQUESTS_PER_MINUTE,AIRSPACE_LLM_REQUESTS_PER_DAY=$AIRSPACE_LLM_REQUESTS_PER_DAY" \
+            --update-secrets="GEMINI_API_KEY=$GEMINI_SECRET_NAME:$GEMINI_SECRET_VERSION"
+          gcloud run services add-iam-policy-binding "$CLOUD_RUN_SERVICE" "${run[@]}" \
+            --member="serviceAccount:$CLOUD_RUN_SMOKE_SERVICE_ACCOUNT" --role=roles/run.invoker >/dev/null
+
+          state=$(gcloud run services describe "$CLOUD_RUN_SERVICE" "${run[@]}" --format=json)
+          service_url=$(jq -er '.status.url' <<< "$state")
+          candidate_url=$(jq -er --arg tag "$tag" '.status.traffic[] | select(.tag == $tag) | .url' <<< "$state")
+          revision=$(jq -er --arg tag "$tag" '.status.traffic[] | select(.tag == $tag) | .revisionName' <<< "$state")
+          running_image=$(gcloud run revisions describe "$revision" "${run[@]}" --format='value(status.imageDigest)')
+          [[ "${running_image##*@}" == "${DEPLOY_IMAGE##*@}" ]]
+          anonymous_status=$(curl --silent --show-error --output /dev/null --write-out '%{http_code}' \
+            "$candidate_url/healthz")
+          [[ "$anonymous_status" == 401 || "$anonymous_status" == 403 ]]
+
+          token=$(gcloud auth print-identity-token --quiet --include-email \
+            --impersonate-service-account="$CLOUD_RUN_SMOKE_SERVICE_ACCOUNT" --audiences="$service_url")
+          echo "::add-mask::$token"
+          CLOUD_RUN_IDENTITY_TOKEN="$token" python scripts/check_deployment.py \
+            --url "$candidate_url" --live-gemini --latency-samples 30 | tee "$RUNNER_TEMP/staging-smoke.json"
+
+          change_traffic() {
+            gcloud run services update-traffic "$CLOUD_RUN_SERVICE" "${run[@]}" --to-revisions="$1=100"
+          }
+          check_traffic() {
+            local active
+            active=$(gcloud run services describe "$CLOUD_RUN_SERVICE" "${run[@]}" --format=json | \
+              jq -er '.status.traffic[] | select(.percent == 100) | .revisionName')
+            [[ "$active" == "$1" ]]
+            curl --fail --silent --show-error --retry 5 --retry-delay 2 \
+              --header "Authorization: Bearer $token" "$service_url/healthz" | jq -e '.status == "ok"' >/dev/null
+          }
+          restore_previous() {
+            local outcome=$?
+            if [[ "$outcome" != 0 && -n "$previous" ]]; then
+              change_traffic "$previous" || echo "::error::Could not restore $previous."
+            fi
+            exit "$outcome"
+          }
+          trap restore_previous EXIT
+          change_traffic "$revision"
+          check_traffic "$revision"
+          rollback_verified=false
+          if [[ -n "$previous" && "$previous" != "$revision" ]]; then
+            change_traffic "$previous"
+            check_traffic "$previous"
+            change_traffic "$revision"
+            check_traffic "$revision"
+            rollback_verified=true
+          fi
+          gcloud run services update-traffic "$CLOUD_RUN_SERVICE" "${run[@]}" --remove-tags="$tag"
+
+          jq -n --arg commit "$GITHUB_SHA" --arg image "$DEPLOY_IMAGE" --arg project "$GCP_PROJECT_ID" \
+            --arg region "$GCP_REGION" --arg service "$CLOUD_RUN_SERVICE" --arg revision "$revision" \
+            --argjson rollback "$rollback_verified" \
+            '{commit: $commit, image: $image, project: $project, region: $region, service: $service,
+              revision: $revision, rollback_verified: $rollback}' > "$RUNNER_TEMP/staging-release.json"
+          printf '### Staging verification\n\n- Service: %s\n- Revision: `%s`\n- Image: `%s`\n- Previous revision rollback verified: %s\n' \
+            "$service_url" "$revision" "$DEPLOY_IMAGE" "$rollback_verified" >> "$GITHUB_STEP_SUMMARY"
+          jq -r '"- Manual comparison p95: \(.warm_comparison_p95_ms) ms (n=\(.warm_comparison_samples))"' \
+            "$RUNNER_TEMP/staging-smoke.json" >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload the verified staging release
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: staging-release
+          path: |
+            ${{ runner.temp }}/staging-release.json
+            ${{ runner.temp }}/staging-smoke.json
+          if-no-files-found: error
+          retention-days: 14

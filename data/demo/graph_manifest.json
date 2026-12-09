@@ -1,0 +1,134 @@
+{
+  "version": "singapore-synthetic-v1",
+  "source_revision": "singapore-synthetic-v1",
+  "source_crs": "EPSG:3414",
+  "output_crs": "EPSG:4326",
+  "point_count": 20,
+  "active_point_count": 20,
+  "edge_count": 44,
+  "layer_count": 5,
+  "locations": [
+    {
+      "alias": "V1",
+      "kind": "vertiport",
+      "node_id": 0,
+      "layer": 0
+    },
+    {
+      "alias": "V2",
+      "kind": "vertiport",
+      "node_id": 1,
+      "layer": 0
+    },
+    {
+      "alias": "V3",
+      "kind": "vertiport",
+      "node_id": 2,
+      "layer": 1
+    },
+    {
+      "alias": "V4",
+      "kind": "vertiport",
+      "node_id": 3,
+      "layer": 0
+    },
+    {
+      "alias": "V5",
+      "kind": "vertiport",
+      "node_id": 4,
+      "layer": 0
+    },
+    {
+      "alias": "V6",
+      "kind": "vertiport",
+      "node_id": 5,
+      "layer": 1
+    },
+    {
+      "alias": "V7",
+      "kind": "vertiport",
+      "node_id": 6,
+      "layer": 0
+    },
+    {
+      "alias": "D1",
+      "kind": "delivery_site",
+      "node_id": 7,
+      "layer": 0
+    },
+    {
+      "alias": "D2",
+      "kind": "delivery_site",
+      "node_id": 8,
+      "layer": 0
+    },
+    {
+      "alias": "D3",
+      "kind": "delivery_site",
+      "node_id": 9,
+      "layer": 1
+    },
+    {
+      "alias": "D4",
+      "kind": "delivery_site",
+      "node_id": 10,
+      "layer": 2
+    },
+    {
+      "alias": "D5",
+      "kind": "delivery_site",
+      "node_id": 11,
+      "layer": 0
+    },
+    {
+      "alias": "D6",
+      "kind": "delivery_site",
+      "node_id": 12,
+      "layer": 3
+    },
+    {
+      "alias": "D7",
+      "kind": "delivery_site",
+      "node_id": 13,
+      "layer": 4
+    },
+    {
+      "alias": "D8",
+      "kind": "delivery_site",
+      "node_id": 14,
+      "layer": 0
+    },
+    {
+      "alias": "D9",
+      "kind": "delivery_site",
+      "node_id": 15,
+      "layer": 0
+    },
+    {
+      "alias": "D10",
+      "kind": "delivery_site",
+      "node_id": 16,
+      "layer": 0
+    },
+    {
+      "alias": "D11",
+      "kind": "delivery_site",
+      "node_id": 17,
+      "layer": 0
+    },
+    {
+      "alias": "D12",
+      "kind": "delivery_site",
+      "node_id": 18,
+      "layer": 0
+    }
+  ],
+  "edges": {
+    "path": "data/demo/edges.txt",
+    "sha256": "746e231abc3a62088de9472bd84f2cbdd6b5f852dc8023971f7e7b168de9e135"
+  },
+  "points": {
+    "path": "data/demo/points.txt",
+    "sha256": "75454106f8de02fcc5be02c91aad9a5fef495cdfde528e0cec7960018a20499e"
+  }
+}

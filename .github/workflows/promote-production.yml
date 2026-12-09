@@ -1,0 +1,203 @@
+name: Promote production
+
+on:
+  workflow_dispatch:
+    inputs:
+      staging_run_id:
+        description: Run ID from a successful Deploy staging workflow
+        required: true
+        type: string
+
+permissions:
+  actions: read
+  contents: read
+  id-token: write
+
+concurrency:
+  group: cloud-run-release
+  cancel-in-progress: false
+
+jobs:
+  production:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: production
+    env:
+      GCP_PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
+      GCP_REGION: ${{ vars.GCP_REGION }}
+      GCP_ARTIFACT_REPOSITORY: ${{ vars.GCP_ARTIFACT_REPOSITORY }}
+      CLOUD_RUN_SERVICE: ${{ vars.CLOUD_RUN_SERVICE }}
+      CLOUD_RUN_RUNTIME_SERVICE_ACCOUNT: ${{ vars.CLOUD_RUN_RUNTIME_SERVICE_ACCOUNT }}
+      CLOUD_RUN_SMOKE_SERVICE_ACCOUNT: ${{ vars.CLOUD_RUN_SMOKE_SERVICE_ACCOUNT }}
+      GEMINI_SECRET_NAME: ${{ vars.GEMINI_SECRET_NAME }}
+      GEMINI_SECRET_VERSION: ${{ vars.GEMINI_SECRET_VERSION }}
+      AIRSPACE_LLM_REQUESTS_PER_MINUTE: ${{ vars.AIRSPACE_LLM_REQUESTS_PER_MINUTE || '3' }}
+      AIRSPACE_LLM_REQUESTS_PER_DAY: ${{ vars.AIRSPACE_LLM_REQUESTS_PER_DAY || '60' }}
+      CLOUDSDK_CORE_DISABLE_PROMPTS: '1'
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.13'
+      - name: Check production configuration and staging run
+        id: staging_run
+        shell: bash
+        env:
+          STAGING_RUN_ID: ${{ inputs.staging_run_id }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for setting in GCP_PROJECT_ID GCP_REGION GCP_ARTIFACT_REPOSITORY CLOUD_RUN_SERVICE \
+            CLOUD_RUN_RUNTIME_SERVICE_ACCOUNT CLOUD_RUN_SMOKE_SERVICE_ACCOUNT \
+            GEMINI_SECRET_NAME GEMINI_SECRET_VERSION; do
+            if [[ -z "${!setting}" ]]; then
+              echo "Set $setting in the repository or production environment variables." >&2
+              exit 1
+            fi
+          done
+          [[ "$GEMINI_SECRET_VERSION" =~ ^[1-9][0-9]*$ ]]
+          [[ "$AIRSPACE_LLM_REQUESTS_PER_MINUTE" =~ ^[1-9][0-9]*$ ]]
+          [[ "$AIRSPACE_LLM_REQUESTS_PER_DAY" =~ ^[1-9][0-9]*$ ]]
+          [[ "$STAGING_RUN_ID" =~ ^[1-9][0-9]*$ ]]
+
+          run=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$STAGING_RUN_ID")
+          commit=$(jq -er 'select(.event == "workflow_dispatch" and .conclusion == "success"
+              and (.path | split("@")[0]) == ".github/workflows/deploy-staging.yml") | .head_sha' <<< "$run")
+          [[ "$commit" =~ ^[a-f0-9]{40}$ ]]
+          printf 'id=%s\ncommit=%s\n' "$STAGING_RUN_ID" "$commit" >> "$GITHUB_OUTPUT"
+      - name: Download the verified staging release
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ steps.staging_run.outputs.id }}
+          name: staging-release
+          path: ${{ runner.temp }}/staging-release
+      - uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3
+        with:
+          project_id: ${{ env.GCP_PROJECT_ID }}
+          workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.GCP_DEPLOY_SERVICE_ACCOUNT }}
+      - uses: google-github-actions/setup-gcloud@aa5489c8933f4cc7a4f7d45035b3b1440c9c10db # v3
+      - name: Verify that staging still serves the tested digest
+        id: staged
+        shell: bash
+        env:
+          STAGING_COMMIT: ${{ steps.staging_run.outputs.commit }}
+        run: |
+          manifest="$RUNNER_TEMP/staging-release/staging-release.json"
+          jq -e --arg commit "$STAGING_COMMIT" --arg project "$GCP_PROJECT_ID" --arg region "$GCP_REGION" \
+            '.commit == $commit and .project == $project and .region == $region' "$manifest" >/dev/null
+          if ! jq -e '.rollback_verified == true' "$manifest" >/dev/null; then
+            echo 'Deploy staging again to verify rollback with a second revision before promoting.' >&2
+            exit 1
+          fi
+          stage_service=$(jq -er '.service' "$manifest")
+          stage_revision=$(jq -er '.revision' "$manifest")
+          staged_image=$(jq -er '.image' "$manifest")
+          repository="${GCP_REGION}-docker.pkg.dev/$GCP_PROJECT_ID/$GCP_ARTIFACT_REPOSITORY/airspace-scenario-lab"
+          [[ "$stage_service" =~ ^[a-z][a-z0-9-]*$ && "$stage_service" != "$CLOUD_RUN_SERVICE" ]]
+          [[ "$stage_revision" =~ ^[a-z][a-z0-9-]*$ ]]
+          [[ "${staged_image%@*}" == "$repository" && "${staged_image##*@}" =~ ^sha256:[a-f0-9]{64}$ ]]
+
+          run=(--project="$GCP_PROJECT_ID" --region="$GCP_REGION" --quiet)
+          active=$(gcloud run services describe "$stage_service" "${run[@]}" --format=json | \
+            jq -er '.status.traffic[] | select(.percent == 100) | .revisionName')
+          [[ "$active" == "$stage_revision" ]]
+          running_image=$(gcloud run revisions describe "$active" "${run[@]}" --format='value(status.imageDigest)')
+          [[ "${running_image##*@}" == "${staged_image##*@}" ]]
+          printf 'image=%s\n' "$staged_image" >> "$GITHUB_OUTPUT"
+      - name: Verify and release the staged image
+        shell: bash
+        env:
+          DEPLOY_IMAGE: ${{ steps.staged.outputs.image }}
+          STAGING_COMMIT: ${{ steps.staging_run.outputs.commit }}
+        run: |
+          run=(--project="$GCP_PROJECT_ID" --region="$GCP_REGION" --quiet)
+          tag="verify-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          existing=$(gcloud run services list "${run[@]}" --filter="metadata.name=$CLOUD_RUN_SERVICE" \
+            --format='value(metadata.name)')
+          previous=
+          deploy_flags=(--invoker-iam-check --no-allow-unauthenticated)
+          was_public=false
+          publication_changed=false
+          traffic_changed=false
+
+          if [[ "$existing" == "$CLOUD_RUN_SERVICE" ]]; then
+            previous=$(gcloud run services describe "$CLOUD_RUN_SERVICE" "${run[@]}" --format=json | \
+              jq -er '.status.traffic[] | select(.percent == 100) | .revisionName')
+            deploy_flags=(--no-traffic)
+            policy=$(gcloud run services get-iam-policy "$CLOUD_RUN_SERVICE" "${run[@]}" --format=json)
+            was_public=$(jq -r 'any(.bindings[]?; .role == "roles/run.invoker" and
+              any(.members[]?; . == "allUsers"))' <<< "$policy")
+          fi
+
+          change_traffic() {
+            gcloud run services update-traffic "$CLOUD_RUN_SERVICE" "${run[@]}" --to-revisions="$1=100"
+          }
+          cleanup_on_failure() {
+            local outcome=$?
+            if [[ "$outcome" != 0 ]]; then
+              if [[ "$traffic_changed" == true && -n "$previous" ]]; then
+                change_traffic "$previous" || echo "::error::Could not restore $previous."
+              fi
+              if [[ "$publication_changed" == true && "$was_public" == false ]]; then
+                gcloud run services remove-iam-policy-binding "$CLOUD_RUN_SERVICE" "${run[@]}" \
+                  --member=allUsers --role=roles/run.invoker >/dev/null || echo '::error::Could not restore private access.'
+              fi
+              gcloud run services update-traffic "$CLOUD_RUN_SERVICE" "${run[@]}" --remove-tags="$tag" \
+                >/dev/null 2>&1 || true
+            fi
+            exit "$outcome"
+          }
+          trap cleanup_on_failure EXIT
+
+          gcloud run deploy "$CLOUD_RUN_SERVICE" "${run[@]}" "${deploy_flags[@]}" \
+            --image="$DEPLOY_IMAGE" --tag="$tag" --ingress=all \
+            --service-account="$CLOUD_RUN_RUNTIME_SERVICE_ACCOUNT" \
+            --port=8080 --cpu=1 --memory=512Mi --concurrency=8 --timeout=45s \
+            --min=0 --max=1 --cpu-throttling \
+            --startup-probe='httpGet.path=/healthz,httpGet.port=8080,periodSeconds=2,timeoutSeconds=1,failureThreshold=15' \
+            --update-env-vars="AIRSPACE_APP_VERSION=$STAGING_COMMIT,AIRSPACE_LLM_REQUESTS_PER_MINUTE=$AIRSPACE_LLM_REQUESTS_PER_MINUTE,AIRSPACE_LLM_REQUESTS_PER_DAY=$AIRSPACE_LLM_REQUESTS_PER_DAY" \
+            --update-secrets="GEMINI_API_KEY=$GEMINI_SECRET_NAME:$GEMINI_SECRET_VERSION"
+          gcloud run services add-iam-policy-binding "$CLOUD_RUN_SERVICE" "${run[@]}" \
+            --member="serviceAccount:$CLOUD_RUN_SMOKE_SERVICE_ACCOUNT" --role=roles/run.invoker >/dev/null
+
+          state=$(gcloud run services describe "$CLOUD_RUN_SERVICE" "${run[@]}" --format=json)
+          service_url=$(jq -er '.status.url' <<< "$state")
+          candidate_url=$(jq -er --arg tag "$tag" '.status.traffic[] | select(.tag == $tag) | .url' <<< "$state")
+          revision=$(jq -er --arg tag "$tag" '.status.traffic[] | select(.tag == $tag) | .revisionName' <<< "$state")
+          running_image=$(gcloud run revisions describe "$revision" "${run[@]}" --format='value(status.imageDigest)')
+          [[ "${running_image##*@}" == "${DEPLOY_IMAGE##*@}" ]]
+
+          token=$(gcloud auth print-identity-token --quiet --include-email \
+            --impersonate-service-account="$CLOUD_RUN_SMOKE_SERVICE_ACCOUNT" --audiences="$service_url")
+          echo "::add-mask::$token"
+          CLOUD_RUN_IDENTITY_TOKEN="$token" python scripts/check_deployment.py \
+            --url "$candidate_url" --live-gemini
+
+          traffic_changed=true
+          change_traffic "$revision"
+          active=$(gcloud run services describe "$CLOUD_RUN_SERVICE" "${run[@]}" --format=json | \
+            jq -er '.status.traffic[] | select(.percent == 100) | .revisionName')
+          [[ "$active" == "$revision" ]]
+          gcloud run services update-traffic "$CLOUD_RUN_SERVICE" "${run[@]}" --remove-tags="$tag"
+
+          publication_changed=true
+          gcloud run services add-iam-policy-binding "$CLOUD_RUN_SERVICE" "${run[@]}" \
+            --member=allUsers --role=roles/run.invoker >/dev/null
+          curl --fail --silent --show-error --retry 12 --retry-all-errors --retry-delay 5 \
+            "$service_url/healthz" | jq -e '.status == "ok"' >/dev/null
+          python scripts/check_deployment.py --url "$service_url" --manual-only --latency-samples 30 | \
+            tee "$RUNNER_TEMP/production-smoke.json"
+          printf '### Production release\n\n- Service: %s\n- Revision: `%s`\n- Verified staging image: `%s`\n' \
+            "$service_url" "$revision" "$DEPLOY_IMAGE" >> "$GITHUB_STEP_SUMMARY"
+          jq -r '"- Manual comparison p95: \(.warm_comparison_p95_ms) ms (n=\(.warm_comparison_samples))"' \
+            "$RUNNER_TEMP/production-smoke.json" >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload the production smoke result
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: production-smoke
+          path: ${{ runner.temp }}/production-smoke.json
+          if-no-files-found: error
+          retention-days: 14

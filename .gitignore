@@ -1,1 +1,13 @@
 Python/.vscode/
+.DS_Store
+__pycache__/
+.pytest_cache/
+.venv/
+.env
+.env.*
+!.env.example
+node_modules/
+dist/
+/apps/web/test-results/
+/apps/web/playwright-report/
+/evals/results/

@@ -7,6 +7,13 @@
   "active_point_count": 20,
   "edge_count": 44,
   "layer_count": 5,
+  "layer_altitudes_m": [
+    60,
+    90,
+    120,
+    150,
+    180
+  ],
   "locations": [
     {
       "alias": "V1",

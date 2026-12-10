@@ -1,5 +1,5 @@
 from dataclasses import replace
-from itertools import groupby, pairwise
+from itertools import accumulate, pairwise
 
 import pytest
 from fastapi.testclient import TestClient
@@ -54,6 +54,9 @@ def test_v7_to_d3_comparison(client, percent, max_distance_cm, alternative_expec
         assert vertices[0] == (6, 0)
         assert vertices[-1] == (9, 1)
         assert list(pairwise(vertices)) == [(edge.source, edge.target) for edge in edges]
+        assert [vertex["cumulative_distance_cm"] for vertex in route["vertices"]] == list(
+            accumulate((edge.length_cm for edge in edges), initial=0)
+        )
         length_cm = sum(edge.length_cm for edge in edges)
         assert length_cm <= max_distance_cm
         assert route["distance_m"] == pytest.approx(length_cm / 100)
@@ -63,13 +66,7 @@ def test_v7_to_d3_comparison(client, percent, max_distance_cm, alternative_expec
         expected_coordinates = [list(graph.points[node_id]) for node_id, _ in vertices]
         geometry = route["geometry"]
         assert geometry["type"] == "LineString"
-        coordinates = geometry["coordinates"]
-        assert coordinates[0] == expected_coordinates[0]
-        assert coordinates[-1] == expected_coordinates[-1]
-        # A projected vertical edge may retain or collapse its repeated position.
-        assert [point for point, _ in groupby(coordinates)] == [
-            point for point, _ in groupby(expected_coordinates)
-        ]
+        assert geometry["coordinates"] == expected_coordinates
 
 
 @pytest.mark.parametrize(

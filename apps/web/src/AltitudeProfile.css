@@ -1,0 +1,113 @@
+.altitude-profile {
+  container-type: inline-size;
+  min-width: 0;
+  border: 1px solid var(--line, #dce4ed);
+  border-radius: .8rem;
+  padding: .7rem .85rem .65rem;
+  color: var(--ink, #17263a);
+  background: var(--surface, #fff);
+}
+
+.altitude-profile-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: .25rem .8rem;
+  padding-inline: .2rem;
+}
+
+.altitude-profile-heading h2 {
+  margin: 0;
+  font-size: 1rem;
+  line-height: 1.25;
+  letter-spacing: -.02em;
+}
+
+.altitude-profile-legend { display: flex; flex-wrap: wrap; gap: .25rem; }
+.altitude-profile-shortest { --profile-route-color: var(--shortest, #155eef); }
+.altitude-profile-quieter { --profile-route-color: var(--quiet, #008a68); }
+
+.altitude-profile-legend button {
+  display: inline-flex;
+  align-items: center;
+  gap: .36rem;
+  min-height: 2rem;
+  border: 1px solid transparent;
+  border-radius: .42rem;
+  padding: .2rem .45rem;
+  color: var(--muted, #53657a);
+  background: transparent;
+  font-size: .72rem;
+  font-weight: 680;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.altitude-profile-legend button:hover { background: #edf3fa; }
+.altitude-profile-legend button[aria-pressed='true'] {
+  border-color: #d7e2f0;
+  color: var(--ink, #17263a);
+  background: #f0f5fb;
+}
+
+.altitude-profile-legend button span {
+  width: .9rem;
+  height: .17rem;
+  border-radius: 1rem;
+  background: var(--profile-route-color);
+}
+
+.altitude-profile-plot svg {
+  display: block;
+  width: 100%;
+  overflow: visible;
+  border-radius: .3rem;
+  cursor: crosshair;
+  touch-action: pan-y;
+}
+
+.altitude-profile-plot svg:focus-visible { outline: 2px solid #386ad2; outline-offset: 1px; }
+.altitude-profile-grid { stroke: #d7e1ec; stroke-width: 1; }
+.altitude-profile-grid-distance { stroke: #e3ebf2; stroke-dasharray: 2 4; }
+.altitude-profile-tick { fill: var(--muted, #53657a); font-size: .67rem; font-variant-numeric: tabular-nums; }
+.altitude-profile-axis-title { fill: var(--muted, #53657a); font-size: .66rem; font-weight: 670; }
+.altitude-profile-line { fill: none; stroke: var(--profile-route-color); stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+.altitude-profile-cursor { stroke: #8298b0; stroke-width: 1; stroke-dasharray: 3 3; }
+.altitude-profile-marker { fill: var(--profile-route-color); stroke: white; stroke-width: 2; }
+
+.altitude-profile-footer {
+  position: relative;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: .4rem;
+  min-height: 1rem;
+  padding-inline: .2rem;
+}
+
+.altitude-profile-instruction {
+  margin: 0;
+  color: var(--muted, #53657a);
+  font-size: .68rem;
+  line-height: 1.35;
+}
+
+.altitude-profile-readout {
+  color: var(--ink, #17263a);
+  font-size: .68rem;
+  line-height: 1.4;
+  font-weight: 680;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+
+@media (max-width: 520px) {
+  .altitude-profile { padding-inline: .62rem; }
+  .altitude-profile-legend button { min-height: 2.5rem; }
+}
+
+@container (max-width: 490px) {
+  .altitude-profile-footer[data-inspecting='true'] .altitude-profile-instruction { opacity: 0; }
+  .altitude-profile-readout { position: absolute; inset: 0 .2rem auto; }
+}

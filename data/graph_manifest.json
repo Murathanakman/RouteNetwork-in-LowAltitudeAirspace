@@ -7,6 +7,7 @@
   "active_point_count": 112,
   "edge_count": 2018,
   "layer_count": 5,
+  "layer_altitudes_m": [60.96, 67.056, 73.152, 79.248, 85.344],
   "edges": {
     "path": "C/Graph2/2018_114.txt",
     "sha256": "c19d3e34a87841a8e73211b5adb6c0195bfa500203eaac383ccf1ea6fa754a60"

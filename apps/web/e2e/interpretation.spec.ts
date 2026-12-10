@@ -24,6 +24,8 @@ test('reviews bilingual requests and changes only the limit in a follow-up', asy
   await page.goto('/')
   const map = page.getByTestId('route-map')
   await expect(map).toHaveAttribute('data-rendered-routes', '2', { timeout: 15_000 })
+  await expect(page.getByTestId('active-allowance')).toHaveText('+10%')
+  await expect(page.getByTestId('altitude-profile')).toHaveAttribute('data-profile-series', '2')
   expect(compareRequests.at(-1)?.postDataJSON()).toEqual(original)
   const initialComparisons = compareRequests.length
 
@@ -71,6 +73,8 @@ test('reviews bilingual requests and changes only the limit in a follow-up', asy
   expect(await comparison.json()).toMatchObject({ status: 'no_improving_alternative', alternative_route: null })
   await expect(page.getByTestId('route-result')).toHaveCount(1)
   await expect(map).toHaveAttribute('data-rendered-routes', '1', { timeout: 15_000 })
+  await expect(page.getByTestId('active-allowance')).toHaveText('+5%')
+  await expect(page.getByTestId('altitude-profile')).toHaveAttribute('data-profile-series', '1')
 })
 
 test('keeps the manual comparison available during a model outage', async ({ page }) => {

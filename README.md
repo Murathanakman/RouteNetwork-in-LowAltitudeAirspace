@@ -1,4 +1,4 @@
-# Airspace Scenario Lab — LLM-Assisted Route Comparison
+# Airspace Scenario Lab — LLM-Assisted Low-Altitude Route Network Design
 
 Compare the shortest route with a lower-noise alternative on a simulated low-altitude airspace network in Singapore. The app integrates Gemini 3.5 Flash-Lite as a large language model (LLM) to extract route constraints from English or Turkish requests. A deterministic graph solver computes the routes, and React and MapLibre display their distances and modeled noise scores.
 
@@ -22,6 +22,12 @@ Open [the demo on localhost](http://127.0.0.1:8080). The form starts with **V7 �
 
 To try natural language, copy `apps/api/.env.example` to `apps/api/.env`, set `GEMINI_API_KEY`, and add `--env-file apps/api/.env` to the `docker run` command. In **New request**, enter “Find a quieter route from V7 to D3 with at most 10% extra distance.” Review the editable fields and the quoted text supporting them, then select **Apply and compare**. Choose **Refine limit**, enter “%5’e indir,” and apply the result. The follow-up keeps V7 and D3 and changes the distance allowance.
 
+Use **Terrain** to inspect the routes over Singapore’s streets and shoreline. **Layers** shows the five altitude planes above the same map. Select a layer to isolate it, switch between **3D** and **2D**, or adjust the displayed vertical scale. The altitude labels retain their original values at every scale.
+
+The **Altitude profile** plots each route’s layer against cumulative distance along the archived graph. Hover or use the arrow keys to highlight the corresponding route point on the map. The profile updates with the comparison, so the lower-noise trace disappears when a route no longer fits the distance allowance.
+
+Run the app from source to explore the original archive. Its nominal layer altitudes range from 60.96 m to 85.34 m. For V7 → D3 the 7.68 km shortest route climbs through all five layers and descends to layer 2, while the 8.17 km lower-noise route cruises on layer 2. The 10% allowance fits both routes. The 5% allowance fits only the shortest route. [Run from source](#run-from-source)
+
 ## How it works
 
 ```mermaid
@@ -32,7 +38,7 @@ flowchart LR
     Review --> Compare[FastAPI comparison endpoint]
     Form[Manual form] --> Compare
     Compare --> Solver[Shortest-path and constrained noise search]
-    Solver --> Map[MapLibre routes and scores]
+    Solver --> Map[3D map and altitude profile]
 ```
 
 `POST /api/interpret` checks Gemini’s response against the JSON schema, the graph catalog, and exact quotes from the request. A verified scenario appears in the review card. The endpoint can ask the user to clarify an ambiguous request. A refine request keeps the current departure and destination.
@@ -82,6 +88,6 @@ Run `python -m pytest` from `apps/api` and `npm test` from `apps/web`. To run th
 
 ## Data and attribution
 
-The Docker demo uses [`singapore-synthetic-v1`](data/demo/graph_manifest.json) with fictional routes and modeled noise scores. Its Singapore outline comes from the public-domain Natural Earth dataset. [Natural Earth terms](https://www.naturalearthdata.com/about/terms-of-use/)
+The Docker demo uses [`singapore-synthetic-v1`](data/demo/graph_manifest.json) with fictional routes and modeled noise scores. MapLibre and deck.gl display the network above an OpenFreeMap basemap derived from OpenStreetMap. The packaged outline comes from Natural Earth. [OpenFreeMap](https://openfreemap.org/quick_start/) · [OpenStreetMap data and attribution](https://www.openstreetmap.org/copyright) · [Natural Earth terms](https://www.naturalearthdata.com/about/terms-of-use/)
 
 The source development setup and evaluation use the [archived graph](data/graph_manifest.json) with 114 recorded locations, five layers, and 2,018 directed edges. The manifest pins the original source tables by SHA-256, and the API converts their coordinates from EPSG:3414 to WGS 84. [Project plan](PROJECT_PLAN.md)

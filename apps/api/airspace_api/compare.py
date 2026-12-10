@@ -20,6 +20,7 @@ class CompareRequest(BaseModel):
 class RouteVertex(BaseModel):
     node_id: int
     layer: int
+    cumulative_distance_cm: int = Field(ge=0, description="Sum of archived edge lengths up to this vertex.")
 
 
 class LineString(BaseModel):
@@ -70,18 +71,21 @@ def verified_response(
     target: Vertex,
     max_distance_cm: int,
 ) -> RouteResponse:
-    path = [source]
+    current = source
+    vertices = [RouteVertex(node_id=source[0], layer=source[1], cumulative_distance_cm=0)]
     distance = noise = 0
     for edge in route.edges:
-        if edge not in graph.outgoing.get(path[-1], ()):
+        if edge not in graph.outgoing.get(current, ()):
             raise verification_failure()
-        path.append(edge.target)
+        current = edge.target
         distance += edge.length_cm
         noise += edge.noise_score_milli
+        node_id, layer = current
+        vertices.append(RouteVertex(node_id=node_id, layer=layer, cumulative_distance_cm=distance))
 
     if (
         not route.edges
-        or path[-1] != target
+        or current != target
         or (distance, noise) != (route.distance_cm, route.noise_score_milli)
         or distance > max_distance_cm
     ):
@@ -91,8 +95,8 @@ def verified_response(
         distance_m=distance / 100,
         noise_score=noise / 1000,
         edge_ids=[edge.edge_id for edge in route.edges],
-        vertices=[RouteVertex(node_id=node_id, layer=layer) for node_id, layer in path],
-        geometry=LineString(coordinates=[graph.points[node_id] for node_id, _ in path]),
+        vertices=vertices,
+        geometry=LineString(coordinates=[graph.points[vertex.node_id] for vertex in vertices]),
     )
 
 

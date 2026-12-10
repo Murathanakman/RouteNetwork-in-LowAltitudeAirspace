@@ -1,4 +1,4 @@
-# Airspace Scenario Lab — LLM destekli rota karşılaştırması
+# Airspace Scenario Lab — LLM-Assisted Low-Altitude Route Network Design
 
 **Amaç.** Singapur için geliştirilmiş bitirme projesinin rota ağını, doğal dille kısıt girilebilen ve sonuçların haritada incelenebildiği bir simülasyona dönüştürmek. Portföy teslimi canlı demo, tekrar çalıştırılabilir model değerlendirmesi ve ölçümleriyle birlikte yayınlanmış bir uygulama olacak.
 
@@ -92,7 +92,7 @@ Chrome, yerel konteynerde %10’da iki rota ve %5’te tek rota çizdi. Yerel Li
 
 - [x] [İngilizce portföy README’sine](README.md) LLM entegrasyonunu, prompt engineering deneyini, yerel Docker demosunu, tezle ilişkiyi, mimariyi, veri atıflarını ve doğrulanmış CI sonucunu ekle.
 - [x] CV başlığında ve İngilizce mülakat özetinde LLM’i açıkça adlandır. CV maddelerinde 50 istekli prompt değerlendirmesini, %96 tam eşleşmeyi ve Docker, GitHub Actions ile tamamlanan dağıtım hazırlığını belirt.
-- [ ] 60–90 saniyelik demo kaydında ilk isteği, yorum kartını, iki rotayı ve %5 değişikliğini göster.
+- [x] 72 saniyelik yerel demo kaydında Singapur’un 3B haritasını, tez arşivindeki beş irtifa katmanını ve rota üzerindeki noktalarla bağlantılı irtifa profilini göster. Gemini’nin İngilizce isteği ve Türkçe takip isteğini yorumladığı akışta V7 → D3 için %10’da iki, %5’te tek rota çizildi. Yerel kayıt `demo/airspace-scenario-lab-3d-demo.mp4` dosyasında.
 - [ ] Cloud Run yayını hazır olduğunda canlı demo bağlantısını ekle ve yayın akışını kontrol et.
 
 **Projenin bitiş ölçütü.** Bir ziyaretçi demo akışını tek başına çalıştırabiliyor, bir mühendis sonuçları ve model karşılaştırmasını tekrar üretebiliyor, sen de rota hesabı ile LLM yorumunun farklı hata türlerini mülakatta somut bir örnekle açıklayabiliyorsun.

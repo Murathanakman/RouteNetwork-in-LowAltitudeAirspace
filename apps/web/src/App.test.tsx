@@ -9,6 +9,7 @@ const graph = {
   active_point_count: 112,
   edge_count: 2018,
   layer_count: 5,
+  layer_altitudes_m: [60.96, 67.056, 73.152, 79.248, 85.344],
   locations: [{ alias: 'V7', kind: 'vertiport', node_id: 6, layer: 0, longitude: 103.8, latitude: 1.4 }],
 } satisfies GraphSummary
 

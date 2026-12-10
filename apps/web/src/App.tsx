@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect, useState, type FormEvent } from 'react'
 import { fetchComparison, fetchGraph, type ComparedRoute, type CompareRequest, type CompareResult, type GraphSummary } from './graph'
+import AltitudeProfile, { type ProfileFocus } from './AltitudeProfile'
 import InterpretationPanel from './InterpretationPanel'
 
 const RouteMap = lazy(() => import('./RouteMap'))
@@ -10,7 +11,7 @@ type GraphState =
   | { status: 'error' }
 
 type ComparisonState =
-  | { status: 'loading' }
+  | { status: 'loading'; previous: CompareResult | null }
   | { status: 'loaded'; result: CompareResult }
   | { status: 'error' }
 
@@ -22,7 +23,16 @@ function kilometers(meters: number) {
   return `${distanceFormat.format(meters / 1000)} km`
 }
 
+function layerProfile(route: ComparedRoute) {
+  const levels = route.vertices.map(({ layer }) => layer + 1)
+  if (!levels.length) return null
+  const profile = [levels[0], Math.max(...levels), levels[levels.length - 1]]
+    .filter((layer, index, all) => index === 0 || layer !== all[index - 1])
+  return profile.map((layer) => `L${layer}`).join(' → ')
+}
+
 export function RouteCard({ route, variant }: { route: ComparedRoute; variant: 'shortest' | 'alternative' }) {
+  const profile = layerProfile(route)
   return (
     <article className={`route-card ${variant}`} data-testid="route-result">
       <h3><span className={`route-swatch ${variant}`} aria-hidden="true" />{variant === 'shortest' ? 'Shortest route' : 'Lower-noise route'}</h3>
@@ -36,6 +46,7 @@ export function RouteCard({ route, variant }: { route: ComparedRoute; variant: '
           <dd>{noiseFormat.format(route.noise_score)}</dd>
         </div>
       </dl>
+      {profile && <p className="route-profile" title="Departure, peak, and arrival layers"><span>Layer profile</span><strong>{profile}</strong></p>}
     </article>
   )
 }
@@ -48,7 +59,7 @@ function RouteResults({ state, limit }: { state: ComparisonState; limit: number 
   return (
     <section className="results-panel" aria-labelledby="results-heading" aria-live="polite" aria-busy={state.status === 'loading'}>
       <div className="section-heading results-heading">
-        <h2 id="results-heading">Results</h2>
+        <h2 id="results-heading">Route comparison</h2>
         {result?.max_distance_cm != null && (
           <span className="result-budget">Limit <strong>{kilometers(result.max_distance_cm / 100)}</strong></span>
         )}
@@ -57,8 +68,12 @@ function RouteResults({ state, limit }: { state: ComparisonState; limit: number 
       {state.status === 'loading' && <p className="inline-status" role="status">Calculating routes…</p>}
       {state.status === 'error' && <p className="inline-status error" role="alert">Routes could not be calculated. Try the comparison again.</p>}
       {result?.status === 'no_route' && <p className="inline-status" role="status">No route connects these locations in this snapshot.</p>}
-      {shortest && <RouteCard route={shortest} variant="shortest" />}
-      {alternative && <RouteCard route={alternative} variant="alternative" />}
+      {shortest && (
+        <div className="route-cards">
+          <RouteCard route={shortest} variant="shortest" />
+          {alternative && <RouteCard route={alternative} variant="alternative" />}
+        </div>
+      )}
       {shortest && alternative && (
         <p className="route-delta">
           <strong>{percentFormat.format(100 * (1 - alternative.noise_score / shortest.noise_score))}% lower noise score</strong>
@@ -84,7 +99,8 @@ function RouteWorkspace({ graph }: { graph: GraphSummary }) {
   const [origin, setOrigin] = useState(request.origin)
   const [destination, setDestination] = useState(request.destination)
   const [limit, setLimit] = useState(String(request.max_extra_distance_pct))
-  const [state, setState] = useState<ComparisonState>({ status: 'loading' })
+  const [state, setState] = useState<ComparisonState>({ status: 'loading', previous: null })
+  const [profileFocus, setProfileFocus] = useState<ProfileFocus | null>(null)
 
   useEffect(() => {
     if (!request.origin || !request.destination) return
@@ -110,18 +126,20 @@ function RouteWorkspace({ graph }: { graph: GraphSummary }) {
     runComparison({ origin, destination, max_extra_distance_pct: maxExtraDistance })
   }
 
-  const comparison = state.status === 'loaded' ? state.result : null
-  const currentScenario = comparison && {
+  const comparison = state.status === 'loaded' ? state.result : state.status === 'loading' ? state.previous : null
+  const currentScenario = state.status === 'loaded' && comparison ? {
     origin: comparison.origin,
     destination: comparison.destination,
     max_extra_distance_pct: comparison.max_extra_distance_pct,
-  }
+  } : null
 
   function runComparison(scenario: CompareRequest) {
+    const sameLocationPair = comparison?.origin === scenario.origin && comparison.destination === scenario.destination
     setOrigin(scenario.origin)
     setDestination(scenario.destination)
     setLimit(String(scenario.max_extra_distance_pct))
-    setState({ status: 'loading' })
+    setProfileFocus(null)
+    setState({ status: 'loading', previous: sameLocationPair ? comparison : null })
     setRequest(scenario)
   }
 
@@ -129,8 +147,9 @@ function RouteWorkspace({ graph }: { graph: GraphSummary }) {
     <div className="workspace">
       <aside className="sidebar" aria-label="Route scenario and results">
         <InterpretationPanel currentScenario={currentScenario} departures={departures} destinations={destinations} comparing={state.status === 'loading'} onApply={runComparison} />
+        <RouteResults state={state} limit={request.max_extra_distance_pct} />
         <form className="scenario-panel" onSubmit={compare} aria-labelledby="scenario-heading">
-          <div className="section-heading"><h2 id="scenario-heading">Scenario</h2></div>
+          <div className="section-heading"><h2 id="scenario-heading">Manual scenario</h2></div>
           <div className="endpoint-fields">
             <label className="field">
               <span>Departure</span>
@@ -153,32 +172,39 @@ function RouteWorkspace({ graph }: { graph: GraphSummary }) {
             </span>
           </div>
           <p id="limit-description" className="field-description">Relative to the shortest route.</p>
-          <button className="primary-button" type="submit" disabled={state.status === 'loading'}>Compare routes</button>
+          <button className="secondary-button" type="submit" disabled={state.status === 'loading'}>
+            Compare routes <span className="button-arrow" aria-hidden="true">→</span>
+          </button>
         </form>
-        <RouteResults state={state} limit={request.max_extra_distance_pct} />
       </aside>
 
-      <section className="map-panel" aria-labelledby="map-heading">
-        <div className="section-heading map-heading">
-          <h2 id="map-heading">Route map</h2>
-          <span className="map-pair">{request.origin} <span aria-hidden="true">→</span> {request.destination}</span>
-        </div>
-        <div className="map-stage">
-          <Suspense fallback={<p className="map-loading" role="status">Loading map…</p>}>
-            <RouteMap comparison={comparison} />
-          </Suspense>
-          {comparison?.shortest_route && (
-            <ul className="map-legend" aria-label="Route legend">
-              <li><span className="route-swatch shortest" aria-hidden="true" /> Shortest route</li>
-              {comparison.alternative_route && <li><span className="route-swatch alternative" aria-hidden="true" /> Lower-noise route</li>}
-            </ul>
-          )}
-        </div>
-        <footer className="map-footer">
-          <span>{graph.version.startsWith('singapore-synthetic-') ? 'Singapore · Synthetic routes' : 'Singapore · Archive boundary'}</span>
-          <span className="snapshot-version">{comparison?.graph_version ?? graph.version}</span>
-        </footer>
-      </section>
+      <div className="map-column">
+        <section className="map-panel" aria-labelledby="map-heading" aria-busy={state.status === 'loading'}>
+          <div className="section-heading map-heading">
+            <div className="map-heading-title">
+              <h2 id="map-heading">Route map</h2>
+              <span className="map-pair">{request.origin} <span aria-hidden="true">→</span> {request.destination}</span>
+            </div>
+            <span className="map-allowance"><strong data-testid="active-allowance">+{percentFormat.format(comparison?.max_extra_distance_pct ?? request.max_extra_distance_pct)}%</strong> distance allowance</span>
+          </div>
+          <div className="map-stage">
+            <Suspense fallback={<p className="map-loading" role="status">Loading map…</p>}>
+              <RouteMap comparison={comparison} graph={graph} profileFocus={profileFocus} />
+            </Suspense>
+            {comparison?.shortest_route && (
+              <ul className="map-legend" aria-label="Route legend">
+                <li><span className="route-swatch shortest" aria-hidden="true" /> Shortest route</li>
+                {comparison.alternative_route && <li><span className="route-swatch alternative" aria-hidden="true" /> Lower-noise route</li>}
+              </ul>
+            )}
+          </div>
+          <footer className="map-footer">
+            <span>{graph.version.startsWith('singapore-synthetic-') ? 'Synthetic route network' : 'Thesis route network'}</span>
+            <span className="snapshot-version">{comparison?.graph_version ?? graph.version}</span>
+          </footer>
+        </section>
+        <AltitudeProfile comparison={comparison} altitudes={graph.layer_altitudes_m} layerCount={graph.layer_count} onHover={setProfileFocus} />
+      </div>
     </div>
   )
 }
@@ -209,13 +235,21 @@ export default function App() {
       <header className="app-bar">
         <div className="app-bar-inner">
           <span className="app-brand"><span className="brand-mark" aria-hidden="true" />Airspace Scenario Lab</span>
-          <span className="app-context">Historical simulation</span>
+          <span className="app-context">Airspace research simulation</span>
         </div>
       </header>
       <main className="shell">
         <div className="page-heading">
-          <h1>Compare flight routes</h1>
-          <p>Find the lowest-noise route within a distance limit on Singapore’s low-altitude network.</p>
+          <div>
+            <h1>Compare flight routes</h1>
+            <p>Singapore’s low-altitude airspace</p>
+          </div>
+          {state.status === 'loaded' && (
+            <dl className="network-stats" aria-label="Network overview">
+              <div><dt>Altitude layers</dt><dd>{state.graph.layer_count}</dd></div>
+              <div><dt>Active locations</dt><dd>{state.graph.active_point_count}</dd></div>
+            </dl>
+          )}
         </div>
         {state.status === 'loading' && <p className="inline-status" role="status">Loading the graph from the API…</p>}
         {state.status === 'loaded' && <RouteWorkspace graph={state.graph} />}

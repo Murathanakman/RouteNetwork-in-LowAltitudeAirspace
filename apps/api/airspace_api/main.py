@@ -8,7 +8,7 @@ from fastapi.staticfiles import StaticFiles
 
 from .budget import InterpretationBudget
 from .compare import router as compare_router
-from .graph import MANIFEST_PATH, PROJECT_ROOT, GraphSummary, load_graph
+from .graph import MANIFEST_PATH, PROJECT_ROOT, GraphNetwork, GraphSummary, load_graph, network_geometry
 from .interpret import router as interpret_router
 
 SINGAPORE_OUTLINE = Path("Python/Datasets/Singapore Boundary/SingaporeBoundary.geojson")
@@ -46,6 +46,12 @@ async def graph_summary(request: Request) -> GraphSummary:
     return request.app.state.graph.summary
 
 
+@system_router.get("/api/graph/network")
+def graph_network(request: Request) -> GraphNetwork:
+    """Return directed edges with WGS 84 coordinates and zero-based layer indices."""
+    return network_geometry(request.app.state.graph)
+
+
 @system_router.get("/api/map/outline", response_class=FileResponse)
 def map_outline(request: Request) -> FileResponse:
     return FileResponse(request.app.state.outline, media_type="application/geo+json")
@@ -53,7 +59,11 @@ def map_outline(request: Request) -> FileResponse:
 
 def create_app(web_dist: Path = WEB_DIST) -> FastAPI:
     version = getenv("AIRSPACE_APP_VERSION", "").strip() or "0.1.0"
-    app = FastAPI(title="Airspace Scenario Lab", version=version, lifespan=lifespan)
+    app = FastAPI(
+        title="Airspace Scenario Lab — LLM-Assisted Low-Altitude Route Network Design",
+        version=version,
+        lifespan=lifespan,
+    )
     app.include_router(compare_router)
     app.include_router(interpret_router)
     app.include_router(system_router)

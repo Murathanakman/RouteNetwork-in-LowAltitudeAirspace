@@ -11,3 +11,4 @@ dist/
 /apps/web/test-results/
 /apps/web/playwright-report/
 /evals/results/
+/demo/*.mp4

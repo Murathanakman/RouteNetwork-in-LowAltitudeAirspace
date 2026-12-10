@@ -78,7 +78,9 @@ function InterpretationReview({ reply, scenario, departures, destinations, compa
         </span>
       </div>
       {Number(limit) === scenario.max_extra_distance_pct && <EvidenceQuote quote={reply.evidence.max_extra_distance_pct} />}
-      <button className="primary-button" type="submit" disabled={comparing}>Apply and compare</button>
+      <button className="primary-button" type="submit" disabled={comparing}>
+        Apply and compare <span className="button-arrow" aria-hidden="true">→</span>
+      </button>
     </form>
   )
 }
@@ -124,6 +126,7 @@ export default function InterpretationPanel({ currentScenario, departures, desti
 
   const reply = state.status === 'received' ? state.reply : null
   const stale = state.status === 'received' && reply?.mode === 'refine' && !sameScenario(state.base, currentScenario)
+  const hasReview = !stale && reply?.status === 'ready'
 
   function apply(draft: CompareRequest) {
     if (stale) return
@@ -135,7 +138,10 @@ export default function InterpretationPanel({ currentScenario, departures, desti
 
   return (
     <section className="scenario-panel interpretation-panel" aria-labelledby="natural-language-heading">
-      <div className="section-heading"><h2 id="natural-language-heading">Natural language</h2></div>
+      <div className="section-heading">
+        <h2 id="natural-language-heading">Natural language</h2>
+        <span className="model-label">Gemini LLM</span>
+      </div>
       <div className="interpretation-modes" role="group" aria-label="Request type">
         <button type="button" aria-pressed={mode === 'new'} onClick={() => changeMode('new')}>New request</button>
         <button type="button" aria-pressed={mode === 'refine'} onClick={() => changeMode('refine')} disabled={!currentScenario}>Refine limit</button>
@@ -152,13 +158,22 @@ export default function InterpretationPanel({ currentScenario, departures, desti
             required
           />
         </label>
-        <button className="primary-button interpret-button" type="submit" disabled={!text.trim() || state.status === 'loading' || (mode === 'refine' && !currentScenario)}>Interpret request</button>
+        <button
+          className={hasReview ? 'secondary-button interpret-button' : 'primary-button interpret-button'}
+          type="submit"
+          disabled={!text.trim() || state.status === 'loading' || (mode === 'refine' && !currentScenario)}
+        >
+          Interpret request
+          <span className={state.status === 'loading' ? 'button-spinner' : 'button-arrow'} aria-hidden="true">
+            {state.status === 'loading' ? null : '→'}
+          </span>
+        </button>
       </form>
       {state.status === 'loading' && <p className="inline-status" role="status">Interpreting request…</p>}
       {state.status === 'error' && <p className="inline-status error" role="alert">{state.message}</p>}
       {stale && <p className="inline-status" role="status">The comparison changed. Interpret the follow-up again for the current scenario.</p>}
       {!stale && reply?.message && <p className="inline-status" role="status">{reply.message}</p>}
-      {!stale && reply?.status === 'ready' && reply.scenario && (
+      {hasReview && reply.scenario && (
         <InterpretationReview reply={reply} scenario={reply.scenario} departures={departures} destinations={destinations} comparing={comparing} onApply={apply} />
       )}
     </section>

@@ -24,6 +24,7 @@ DELIVERIES = (
 CORRIDOR_START = 6
 CORRIDOR_END = 9
 QUIET_WAYPOINT = 19
+LOWEST_LAYER_ALTITUDE_M = 60
 VERTICAL_DISTANCE_M = 30
 
 
@@ -60,6 +61,7 @@ def generate() -> None:
     DATASET.mkdir(parents=True, exist_ok=True)
     points = "".join(f"{node} {x:.3f} {y:.3f}\n" for node, (x, y) in enumerate(coordinates))
     sources = {"edges": "".join(edges).encode(), "points": points.encode()}
+    layer_count = max(layer for _, _, layer in endpoints) + 1
     manifest = {
         "version": VERSION,
         "source_revision": VERSION,
@@ -68,7 +70,8 @@ def generate() -> None:
         "point_count": len(coordinates),
         "active_point_count": len(coordinates),
         "edge_count": len(edges),
-        "layer_count": max(layer for _, _, layer in endpoints) + 1,
+        "layer_count": layer_count,
+        "layer_altitudes_m": [LOWEST_LAYER_ALTITUDE_M + layer * VERTICAL_DISTANCE_M for layer in range(layer_count)],
         "locations": [
             {
                 "alias": f"{prefix}{index + 1}",

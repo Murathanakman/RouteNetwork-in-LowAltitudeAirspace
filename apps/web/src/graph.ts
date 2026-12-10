@@ -15,6 +15,7 @@ export interface GraphSummary {
   active_point_count: number
   edge_count: number
   layer_count: number
+  layer_altitudes_m: number[]
   locations: GraphLocation[]
 }
 
@@ -28,7 +29,7 @@ export interface ComparedRoute {
   distance_m: number
   noise_score: number
   edge_ids: number[]
-  vertices: { node_id: number; layer: number }[]
+  vertices: { node_id: number; layer: number; cumulative_distance_cm: number }[]
   geometry: { type: 'LineString'; coordinates: Position[] }
 }
 

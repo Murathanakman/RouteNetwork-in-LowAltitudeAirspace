@@ -3,16 +3,18 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from decimal import Decimal, InvalidOperation
 from hashlib import sha256
+from itertools import pairwise
 from pathlib import Path
 from types import MappingProxyType
-from typing import Literal
+from typing import Literal, Self
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, FiniteFloat, model_validator
 from pyproj import Transformer
 
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
 MANIFEST_PATH = Path("data/graph_manifest.json")
 type Vertex = tuple[int, int]  # (location ID, altitude layer)
+type NetworkPosition = tuple[float, float, int]  # (WGS 84 longitude, latitude, zero-based layer)
 
 
 class ArchivedFile(BaseModel, frozen=True):
@@ -38,6 +40,18 @@ class GraphCounts(BaseModel, frozen=True):
     active_point_count: int = Field(gt=0)
     edge_count: int = Field(gt=0)
     layer_count: int = Field(gt=0)
+    layer_altitudes_m: tuple[FiniteFloat, ...] = Field(
+        default=(), description="Nominal model altitudes in zero-based layer order."
+    )
+
+    @model_validator(mode="after")
+    def validate_layer_altitudes(self) -> Self:
+        if self.layer_altitudes_m and (
+            len(self.layer_altitudes_m) != self.layer_count
+            or any(lower >= upper for lower, upper in pairwise(self.layer_altitudes_m))
+        ):
+            raise ValueError("Layer altitudes must increase and cover every layer")
+        return self
 
 
 class Manifest(GraphCounts):
@@ -51,6 +65,17 @@ class Manifest(GraphCounts):
 
 class GraphSummary(GraphCounts):
     locations: tuple[Location, ...]
+
+
+class NetworkEdge(BaseModel):
+    source: NetworkPosition
+    target: NetworkPosition
+
+
+class GraphNetwork(BaseModel):
+    version: str
+    layer_count: int
+    edges: tuple[NetworkEdge, ...]
 
 
 @dataclass(frozen=True, slots=True)
@@ -69,6 +94,22 @@ class GraphSnapshot:
     summary: GraphSummary
     points: Mapping[int, tuple[float, float]]  # (longitude, latitude)
     outgoing: Mapping[Vertex, tuple[Edge, ...]]
+
+
+def network_geometry(graph: GraphSnapshot) -> GraphNetwork:
+    def position(vertex: Vertex) -> NetworkPosition:
+        node, layer = vertex
+        return (*graph.points[node], layer)
+
+    return GraphNetwork(
+        version=graph.summary.version,
+        layer_count=graph.summary.layer_count,
+        edges=tuple(
+            NetworkEdge(source=position(edge.source), target=position(edge.target))
+            for edges in graph.outgoing.values()
+            for edge in edges
+        ),
+    )
 
 
 def verified_text(root: Path, source: ArchivedFile) -> str:
@@ -176,6 +217,7 @@ def load_graph(root: Path = PROJECT_ROOT, *, manifest_path: Path = MANIFEST_PATH
         active_point_count=manifest.active_point_count,
         edge_count=manifest.edge_count,
         layer_count=manifest.layer_count,
+        layer_altitudes_m=manifest.layer_altitudes_m,
         locations=tuple(locations),
     )
     return GraphSnapshot(

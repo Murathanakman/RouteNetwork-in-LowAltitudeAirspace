@@ -4,6 +4,14 @@ Compare the shortest route with a lower-noise alternative on a simulated low-alt
 
 This project extends my undergraduate thesis on low-altitude route networks with LLM prompt engineering, a reproducible evaluation, and production AI deployment workflows. The original C, Python, and QGIS research is preserved in [`C/`](C/), [`Python/`](Python/), and [`QGIS/`](QGIS/). [Passing CI run](https://github.com/Murathanakman/RouteNetwork-in-LowAltitudeAirspace/actions/runs/48379729709)
 
+## Watch the 3D demo
+
+This 72-second walkthrough shows the five altitude layers over Singapore, the linked altitude profile, and how Gemini interprets a follow-up that tightens the V7 → D3 distance allowance from 10% to 5%.
+
+https://github.com/user-attachments/assets/0265f51a-735f-4dd8-8a92-f714631f098e
+
+[Open the video directly](https://github.com/user-attachments/assets/0265f51a-735f-4dd8-8a92-f714631f098e)
+
 ## Try the demo
 
 Build and start the single-image demo from the repository root. The manual form works without an API key.

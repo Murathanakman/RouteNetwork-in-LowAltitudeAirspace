@@ -10,8 +10,6 @@ This 72-second walkthrough shows the five altitude layers over Singapore, the li
 
 https://github.com/user-attachments/assets/0265f51a-735f-4dd8-8a92-f714631f098e
 
-[Open the video directly](https://github.com/user-attachments/assets/0265f51a-735f-4dd8-8a92-f714631f098e)
-
 ## Try the demo
 
 Build and start the single-image demo from the repository root. The manual form works without an API key.
